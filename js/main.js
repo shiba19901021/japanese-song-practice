@@ -4,6 +4,7 @@
 //   #/edit/<id>   編輯歌曲
 //   #/tap/<id>    打點編輯器
 //   #/play/<id>   播放畫面
+//   #/trash       垃圾桶
 //   #/settings    設定
 
 import { renderList } from './views/list.js';
@@ -11,6 +12,7 @@ import { renderEdit } from './views/edit.js';
 import { renderTap } from './views/tap.js';
 import { renderPlayer } from './views/player.js';
 import { renderSettings, renderLogin } from './views/settings.js';
+import { renderTrash } from './views/trash.js';
 import { getClientId, hasValidToken, currentEmail, preloadGis } from './auth.js';
 import { getSpreadsheetId } from './sheets.js';
 import { loadAll, isLoaded } from './store.js';
@@ -27,7 +29,7 @@ preloadGis();
 try { localStorage.removeItem('jsp.localdb.v1'); } catch { /* 忽略 */ }
 
 function drawNav() {
-  nav.innerHTML = `${hasValidToken() && currentEmail() ? `<span class="who">${esc(currentEmail())}</span>` : ''}<a href="#/settings">設定</a>`;
+  nav.innerHTML = `${hasValidToken() && currentEmail() ? `<span class="who">${esc(currentEmail())}</span>` : ''}${isLoaded() ? '<a href="#/trash">垃圾桶</a>' : ''}<a href="#/settings">設定</a>`;
 }
 
 /** 確保可以使用資料；不行時畫出對應畫面並回傳 false */
@@ -72,6 +74,7 @@ async function route() {
   else if (view === 'edit') cleanup = renderEdit(app, sid);
   else if (view === 'tap') cleanup = renderTap(app, sid);
   else if (view === 'play') cleanup = renderPlayer(app, sid);
+  else if (view === 'trash') cleanup = renderTrash(app);
   else cleanup = renderList(app);
   if (typeof cleanup !== 'function') cleanup = null;
 }

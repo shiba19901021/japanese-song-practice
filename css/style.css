@@ -208,3 +208,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid
 .edit-player-controls { display: flex; flex-direction: column; gap: 8px; }
 .line-table tr.listening td { background: var(--hl); }
 @media (max-width: 700px) { .edit-player { position: static; flex-direction: column; align-items: stretch; } .edit-player .video-box { width: 100%; } }
+
+/* 翻譯 */
+.zh-cell .zh-status { display: block; margin-top: 2px; }
+.align-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.align-table th, .align-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+.align-table th { font-size: .85rem; color: var(--muted); font-weight: normal; }
+.align-table tr.extra td { color: var(--muted); text-decoration: line-through; }
+.align-table tr.locked td { opacity: .7; }

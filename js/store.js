@@ -35,8 +35,9 @@ function blankLine() { return Object.fromEntries(LINE_FIELDS.map((f) => [f, null
 const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
 
 // ---------- 讀取（從記憶體） ----------
+/** 歌曲列表（不含垃圾桶裡的） */
 export function listSongs() {
-  return (db?.songs || []).map(strip).sort((a, b) => String(a.title).localeCompare(String(b.title), 'ja'));
+  return (db?.songs || []).filter((s) => !s.deleted_at).map(strip).sort((a, b) => String(a.title).localeCompare(String(b.title), 'ja'));
 }
 export function getSong(id) {
   const s = db?.songs.find((x) => x.song_id === id);
@@ -53,6 +54,11 @@ export function getVersions(song) {
 function versionOrder(a, b) {
   const rank = (s) => (s.version_label === '原曲' ? 0 : 1);
   return rank(a) - rank(b) || String(a.version_label).localeCompare(String(b.version_label));
+}
+/** 垃圾桶：被刪除的歌，最近刪的在前面 */
+export function listTrash() {
+  return (db?.songs || []).filter((s) => s.deleted_at).map(strip)
+    .sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
 }
 /** 歌曲列表用：同一個 group_id 併成一筆 */
 export function listSongGroups() {
@@ -126,7 +132,7 @@ export async function saveSong(song, lines, { expect = {}, force = false, origNo
     const upsertSongs = [s];
     const linesBySong = { [s.song_id]: lines };
     if (s.group_id && s.sync_text !== 'off' && origNos !== undefined) {
-      fresh.songs.filter((o) => o.group_id === s.group_id && o.song_id !== s.song_id).forEach((o) => {
+      fresh.songs.filter((o) => o.group_id === s.group_id && o.song_id !== s.song_id && !o.deleted_at).forEach((o) => {
         linesBySong[o.song_id] = syncedLines(lines, origNos, linesOf(fresh, o.song_id));
         upsertSongs.push(o);
       });
@@ -145,13 +151,34 @@ export async function saveTimes(songId, times, { expect = {}, force = false } = 
   });
 }
 
-/** 刪除一個版本；群組只剩一個版本時，把剩下那首的版本欄位清掉 */
+/**
+ * 丟到垃圾桶：只在歌曲列記下刪除時間和刪除的人，歌詞和時間碼都留著。
+ * 版本欄位（group_id 等）不動，還原時會自動併回原本那首歌。
+ */
 export async function deleteSong(songId, { expect = {}, force = false } = {}) {
   await commit(expect, force, (fresh) => {
     const song = fresh.songs.find((x) => x.song_id === songId);
-    const rest = song?.group_id ? fresh.songs.filter((o) => o.group_id === song.group_id && o.song_id !== songId) : [];
-    const upsertSongs = rest.length === 1 ? [{ ...rest[0], group_id: null, version_label: null, sync_text: null }] : [];
-    return { deleteSongIds: [songId], upsertSongs };
+    if (!song) return {};
+    return { upsertSongs: [{ ...song, deleted_at: new Date().toISOString(), deleted_by: currentEmail() }] };
+  });
+}
+
+/** 從垃圾桶還原 */
+export async function restoreSong(songId, { expect = {}, force = false } = {}) {
+  await commit(expect, force, (fresh) => {
+    const song = fresh.songs.find((x) => x.song_id === songId);
+    if (!song) return {};
+    return { upsertSongs: [{ ...song, deleted_at: null, deleted_by: null }] };
+  });
+}
+
+/** 永久刪除（從試算表移除這首歌和它所有的句子），只能刪垃圾桶裡的歌 */
+export async function purgeSong(songId, { expect = {}, force = false } = {}) {
+  await commit(expect, force, (fresh) => {
+    const song = fresh.songs.find((x) => x.song_id === songId);
+    if (!song) return {};
+    if (!song.deleted_at) throw new Error('這首歌已經被還原了，沒有永久刪除。');
+    return { deleteSongIds: [songId] };
   });
 }
 
@@ -179,7 +206,7 @@ export async function overwriteOthers(songId, { expect = {}, force = false } = {
   await commit(expect, force, (fresh) => {
     const src = fresh.songs.find((x) => x.song_id === songId);
     const srcLines = linesOf(fresh, songId);
-    const others = fresh.songs.filter((o) => o.group_id === src.group_id && o.song_id !== songId);
+    const others = fresh.songs.filter((o) => o.group_id === src.group_id && o.song_id !== songId && !o.deleted_at);
     const linesBySong = {};
     others.forEach((o) => { linesBySong[o.song_id] = syncedLines(srcLines, null, linesOf(fresh, o.song_id)); });
     return { upsertSongs: others, linesBySong };

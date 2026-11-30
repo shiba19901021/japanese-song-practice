@@ -3,7 +3,7 @@
 import { getSong, getLines, saveSong, deleteSong, getVersions, copyAsVersion, setGroupSync, overwriteOthers, snapshot } from '../store.js';
 import { parseVideoId, loadYouTubeApi, ERROR_TEXT } from '../youtube.js';
 import { esc, parseTime, formatTime } from '../util.js';
-import { parseRuby, serializeRuby } from '../ruby.js';
+import { parseRuby, serializeRuby, rubyToPlain } from '../ruby.js';
 import { autoRuby } from '../furigana.js';
 import { runWrite } from '../ui.js';
 
@@ -61,6 +61,17 @@ export function renderEdit(root, songId) {
         <span class="hint" id="autoMsg">只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。</span>
       </div>
       <p class="hint">預覽欄裡的漢字可以直接點，修改讀音。自動標的讀音不一定對，請對照歌曲確認。</p>
+      <div class="row-tools">
+        <button type="button" class="btn" id="openGT">用 Google 翻譯開啟</button>
+        <span class="hint">會開新分頁，把整首日文（不含振假名）帶進 Google 翻譯。翻好後複製結果，貼到下面的「整段貼上中文翻譯」。</span>
+      </div>
+      <details class="paste-box" id="zhPasteBox">
+        <summary>整段貼上中文翻譯（一行對應一句）</summary>
+        <textarea id="zhBulk" rows="6" placeholder="一行一句，順序和日文相同"></textarea>
+        <button type="button" class="btn" id="zhBulkApply">對應到各句</button>
+        <span class="hint" id="zhMsg">已確認的翻譯不會被覆蓋；貼進來的翻譯標成「自動」。</span>
+        <div id="zhAlign"></div>
+      </details>
       ${song && parseVideoId(song.youtube_url) ? `
       <div class="edit-player">
         <div class="video-box"><div id="yt"></div><div class="video-msg" hidden></div></div>
@@ -86,7 +97,7 @@ export function renderEdit(root, songId) {
     </div>
 
     <div class="save-bar">
-      ${song ? '<button type="button" class="btn danger" id="deleteBtn">刪除這個版本</button>' : ''}
+      ${song ? `<button type="button" class="btn danger" id="deleteBtn">${versions.length > 1 ? '把這個版本丟到垃圾桶' : '丟到垃圾桶'}</button>` : ''}
       <span class="spacer"></span>
       <span id="msg" class="hint"></span>
       <button class="btn primary" id="saveBtn">儲存</button>
@@ -106,7 +117,7 @@ export function renderEdit(root, songId) {
         <td><input class="jp" data-k="jp_ruby" value="${esc(r.jp_ruby)}"></td>
         <td class="preview">${previewHtml(r.jp_ruby)}</td>
         <td class="status">${statusHtml(r)}</td>
-        <td><input class="zh" data-k="zh" value="${esc(r.zh)}"></td>
+        <td class="zh-cell"><input class="zh" data-k="zh" value="${esc(r.zh)}">${zhStatusHtml(r)}</td>
         <td class="row-btns">
           ${song ? `<button type="button" class="btn small" data-act="listen" title="聽這一句" ${rowStart(r) == null ? 'disabled' : ''}>♪</button>` : ''}
           <button type="button" class="btn small" data-act="up" title="上移">↑</button>
@@ -125,6 +136,10 @@ export function renderEdit(root, songId) {
     const r = rows[tr.dataset.i];
     if (k === 'start_sec') { r._timeText = e.target.value; e.target.classList.toggle('invalid', Number.isNaN(parseTime(e.target.value))); }
     else r[k] = e.target.value;
+    if (k === 'zh') {
+      r.zh_status = 'confirmed';
+      tr.querySelector('.zh-status')?.remove();
+    }
     if (k === 'jp_ruby') {
       r.reading_status = 'confirmed';
       tr.querySelector('.preview').innerHTML = previewHtml(r.jp_ruby);
@@ -137,6 +152,7 @@ export function renderEdit(root, songId) {
     if (word) { editReading(Number(word.closest('tr').dataset.i), word); return; }
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'listen') { listen(Number(b.closest('tr').dataset.i)); return; }
+    if (b.dataset.act === 'zhConfirm') { rows[b.closest('tr').dataset.i].zh_status = 'confirmed'; setDirty(); draw(); return; }
     if (b.dataset.act === 'confirm') { rows[b.closest('tr').dataset.i].reading_status = 'confirmed'; setDirty(); draw(); return; }
     const i = Number(b.closest('tr').dataset.i);
     if (b.dataset.act === 'del') rows.splice(i, 1);
@@ -203,6 +219,90 @@ export function renderEdit(root, songId) {
     if (i >= 0) tbody.children[i]?.classList.add('listening');
     const now = root.querySelector('#epNow');
     if (now) now.textContent = i >= 0 ? `正在聽：第 ${i + 1} 句` : '按每句右邊的 ♪ 開始聽那一句。';
+  }
+
+  // ---------- 翻譯 ----------
+  root.querySelector('#openGT').addEventListener('click', () => {
+    // 每行加編號：Google 翻譯比較不會把兩行併成一句，貼回來時也能照編號對應
+    const text = rows.map((r, i) => `${i + 1}. ${rubyToPlain(r.jp_ruby).trim()}`).join('\n');
+    if (!text.trim()) { root.querySelector('#zhMsg').textContent = '還沒有日文歌詞。'; return; }
+    window.open('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(text), '_blank', 'noopener');
+  });
+
+  let align = null; // 行數不一致時，使用者手動對齊中的翻譯行
+  const zhMsg = root.querySelector('#zhMsg');
+  const alignEl = root.querySelector('#zhAlign');
+  root.querySelector('#zhBulkApply').addEventListener('click', () => {
+    const pasted = root.querySelector('#zhBulk').value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (!pasted.length) { zhMsg.textContent = '請先貼上翻譯。'; return; }
+    if (!rows.length) { zhMsg.textContent = '還沒有日文歌詞。'; return; }
+    // 有編號（用 Google 翻譯開啟時會加）：照編號對應，不靠行數
+    const numbered = byNumber(pasted, rows.length);
+    if (numbered) {
+      const missing = numbered.map((t, i) => (t ? null : i + 1)).filter(Boolean);
+      applyZh(numbered);
+      if (missing.length) zhMsg.textContent += ` 第 ${missing.join('、')} 句沒有對應到翻譯，請手動補上。`;
+      return;
+    }
+    if (pasted.length === rows.length) { applyZh(pasted); return; }
+    align = pasted;
+    zhMsg.textContent = '';
+    drawAlign();
+  });
+  function drawAlign() {
+    if (!align) { alignEl.innerHTML = ''; return; }
+    const n = Math.max(rows.length, align.length);
+    const diff = align.length - rows.length;
+    alignEl.innerHTML = `
+      <p class="notice">日文有 ${rows.length} 句，翻譯有 ${align.length} 行，${diff > 0 ? `多了 ${diff} 行` : `少了 ${-diff} 行`}。請對照左右兩邊，用「空一行」或「刪掉這行」把翻譯對齊，再按「套用」。一行裡擠了兩句翻譯時，先在下一行按「空一行」，再直接修改文字把它拆開。</p>
+      <table class="align-table">
+        <thead><tr><th>#</th><th>日文</th><th>翻譯</th><th></th></tr></thead>
+        <tbody>${Array.from({ length: n }, (_, k) => {
+          const r = rows[k];
+          const t = align[k];
+          const locked = r && r.zh_status === 'confirmed';
+          return `<tr class="${!r ? 'extra' : ''} ${locked ? 'locked' : ''}" data-k="${k}">
+            <td class="num">${k + 1}</td>
+            <td>${r ? esc(rubyToPlain(r.jp_ruby)) : '<span class="hint">（沒有對應的日文）</span>'}</td>
+            <td>${t === undefined ? '' : `<input class="al-input" value="${esc(t)}" placeholder="（空白）">`}${locked ? `<div class="hint">已確認，不會覆蓋：${esc(r.zh)}</div>` : ''}</td>
+            <td class="row-btns">${t === undefined ? '' : `
+              <button type="button" class="btn small" data-al="blank" title="在這裡插入空行，這行和下面的翻譯往下移一句">空一行</button>
+              <button type="button" class="btn small danger" data-al="del" title="刪掉這行翻譯，下面的往上移">刪掉這行</button>`}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+      <button type="button" class="btn primary" id="alignApply">套用</button>
+      <button type="button" class="btn" id="alignCancel">取消</button>
+      ${align.length > rows.length ? `<span class="hint">最後多出來的 ${align.length - rows.length} 行不會用到。</span>` : ''}`;
+  }
+  alignEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !align) return;
+    if (b.id === 'alignCancel') { align = null; drawAlign(); zhMsg.textContent = '沒有套用。'; return; }
+    if (b.id === 'alignApply') { applyZh(align); return; }
+    const k = Number(b.closest('tr').dataset.k);
+    if (b.dataset.al === 'blank') align.splice(k, 0, '');
+    if (b.dataset.al === 'del') align.splice(k, 1);
+    drawAlign();
+  });
+  alignEl.addEventListener('input', (e) => {
+    if (!align || !e.target.matches('.al-input')) return;
+    align[Number(e.target.closest('tr').dataset.k)] = e.target.value;
+  });
+  /** 依序把翻譯放進各句；跳過已確認的句子和空白行 */
+  function applyZh(list) {
+    let done = 0, kept = 0;
+    rows.forEach((r, i) => {
+      // Google 翻譯常在句尾加句號，歌詞不需要，自動拿掉（問號、驚嘆號保留）
+      const t = (list[i] || '').trim().replace(/[。．.]+$/u, '').trim();
+      if (!t) return;
+      if (r.zh_status === 'confirmed' && (r.zh || '').trim()) { kept++; return; }
+      r.zh = t; r.zh_status = 'auto'; done++;
+    });
+    align = null; drawAlign();
+    root.querySelector('#zhBulk').value = '';
+    if (done) setDirty();
+    draw();
+    zhMsg.textContent = `已填入 ${done} 句翻譯${kept ? `，${kept} 句已確認的沒有覆蓋` : ''}。記得按「儲存」。`;
   }
 
   // ---------- 振假名 ----------
@@ -280,7 +380,7 @@ export function renderEdit(root, songId) {
         // 使用者在這裡改過的欄位就算 confirmed；沒改的保留原本狀態
         reading_status: jp ? (r.reading_status ?? null) : null,
         zh: zh || null,
-        zh_status: !zh ? null : (before && before.zh === zh ? before.zh_status : 'confirmed'),
+        zh_status: zh ? (r.zh_status ?? 'confirmed') : null,
         note: r.note ?? null,
       };
     });
@@ -342,7 +442,8 @@ export function renderEdit(root, songId) {
   });
   root.querySelector('#deleteBtn')?.addEventListener('click', async (e) => {
     const name = song.version_label ? `「${song.title}」的${song.version_label}版` : `「${song.title}」`;
-    if (!confirm(`確定要刪除${name}嗎？刪除後無法復原。`)) return;
+    if (!confirm(`要把${name}丟到垃圾桶嗎？
+之後可以在「垃圾桶」還原。`)) return;
     const ok = await runWrite(e.currentTarget, msg, (force) => deleteSong(songId, { expect: snapshot([songId]), force }), { busyText: '刪除中…' });
     if (ok) { dirty = false; location.hash = '#/'; }
   });
@@ -379,6 +480,42 @@ function previewHtml(src) {
 function rowStart(r) {
   const t = r._timeText !== undefined ? parseTime(r._timeText) : r.start_sec;
   return t == null || Number.isNaN(t) ? null : t;
+}
+
+// 行首或空白後面的「12.」「12．」「12、」「12)」之類的編號
+const NUM_MARK = /(?:^|\s)(\d{1,3})\s*[.．。、)）]\s*/g;
+
+/**
+ * 貼上的翻譯如果大多有編號，照編號拆開對應到各句，回傳長度為 n 的陣列（沒對應到的是空字串）。
+ * 沒有編號就回傳 null（改用按行對應）。一行裡有好幾個編號會拆開；沒編號的行接到上一個編號後面。
+ */
+function byNumber(lines, n) {
+  const startsWithNum = lines.filter((l) => /^\d{1,3}\s*[.．。、)）]/.test(l)).length;
+  if (startsWithNum < Math.max(2, lines.length / 2)) return null;
+  const out = Array(n).fill('');
+  let cur = -1;
+  for (const line of lines) {
+    const marks = [...line.matchAll(NUM_MARK)];
+    let last = 0;
+    if (!marks.length || marks[0].index > 0) {
+      // 開頭沒有編號：接到上一個編號
+      const head = line.slice(0, marks.length ? marks[0].index : line.length).trim();
+      if (cur >= 0 && cur < n && head) out[cur] = (out[cur] + ' ' + head).trim();
+    }
+    marks.forEach((m, j) => {
+      cur = Number(m[1]) - 1;
+      last = m.index + m[0].length;
+      const end = j + 1 < marks.length ? marks[j + 1].index : line.length;
+      const text = line.slice(last, end).trim();
+      if (cur >= 0 && cur < n && text) out[cur] = out[cur] ? out[cur] + ' ' + text : text;
+    });
+  }
+  return out;
+}
+
+function zhStatusHtml(r) {
+  if (r.zh_status !== 'auto' || !(r.zh || '').trim()) return '';
+  return '<span class="zh-status"><span class="tag auto">自動翻譯</span> <button type="button" class="btn small" data-act="zhConfirm" title="翻譯沒問題，標成已確認">確認</button></span>';
 }
 
 function statusHtml(r) {
