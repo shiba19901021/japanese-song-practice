@@ -18,6 +18,7 @@ const types = {
   '.ico': 'image/x-icon',
   '.gz': 'application/gzip',
   '.md': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
 };
 
 http.createServer(async (req, res) => {

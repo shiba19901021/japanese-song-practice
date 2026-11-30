@@ -467,3 +467,9 @@ dialog.modal textarea { margin: 8px 0; resize: vertical; }
 .wb-msg { grid-column: 1 / -1; }
 .wb-player-controls { margin-top: 6px; gap: 4px 10px; }
 @media (max-width: 1000px) { .wb-tools { grid-template-columns: 1fr; } }
+/* 工作列：標籤固定寬度，按鈕換行時對齊 */
+.wb-group { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); align-items: center; }
+.wb-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.shift-inline .btn.small { min-width: 3em; font-family: var(--mono); }
+.shift-inline input { width: 4.6em; padding: 3px 6px; font-family: var(--mono); text-align: center; }
+.shift-total { font-size: .8rem; color: var(--amber); }

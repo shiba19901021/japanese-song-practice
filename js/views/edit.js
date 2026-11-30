@@ -120,21 +120,35 @@ export function renderEdit(root, songId) {
         <div class="wb-tools">
           <div class="wb-group">
             <span class="wb-label">加入歌詞</span>
-            <button type="button" class="btn" data-open="dlgJp"><span class="ms">content_paste</span>貼上日文</button>
-            <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
+            <div class="wb-btns">
+              <button type="button" class="btn" data-open="dlgJp"><span class="ms">content_paste</span>貼上日文</button>
+              <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
+            </div>
           </div>
           <div class="wb-group">
             <span class="wb-label">振假名</span>
-            <button type="button" class="btn" id="autoRuby" title="只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。"><span class="ms">auto_fix_high</span>自動標振假名</button>
+            <div class="wb-btns">
+              <button type="button" class="btn" id="autoRuby" title="只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。"><span class="ms">auto_fix_high</span>自動標振假名</button>
+            </div>
           </div>
           <div class="wb-group">
             <span class="wb-label">翻譯</span>
-            <button type="button" class="btn" id="openGT" title="開新分頁，把整首日文（每行加編號）帶進 Google 翻譯"><span class="ms">translate</span>① 用 Google 翻譯開啟</button>
-            <button type="button" class="btn" data-open="dlgZh"><span class="ms">content_paste_go</span>② 貼上中文翻譯</button>
+            <div class="wb-btns">
+              <button type="button" class="btn" id="openGT" title="開新分頁，把整首日文（每行加編號）帶進 Google 翻譯"><span class="ms">translate</span>① 用 Google 翻譯開啟</button>
+              <button type="button" class="btn" data-open="dlgZh"><span class="ms">content_paste_go</span>② 貼上中文翻譯</button>
+            </div>
           </div>
           <div class="wb-group">
-            <span class="wb-label">時間</span>
-            <button type="button" class="btn" data-open="dlgShift"><span class="ms">swap_horiz</span>整體偏移</button>
+            <span class="wb-label" title="整首的時間都早了或晚了一樣多時用：全部句子一起往前或往後移">整體偏移</span>
+            <div class="wb-btns shift-inline">
+              <button type="button" class="btn small" data-shift="-1" title="全部提早 1 秒">−1</button>
+              <button type="button" class="btn small" data-shift="-0.1" title="全部提早 0.1 秒">−0.1</button>
+              <button type="button" class="btn small" data-shift="0.1" title="全部延後 0.1 秒">+0.1</button>
+              <button type="button" class="btn small" data-shift="1" title="全部延後 1 秒">+1</button>
+              <input id="shiftSec" placeholder="秒" title="自訂秒數，例如 -2.5，按 Enter 套用">
+              <button type="button" class="btn small" id="shiftApply">套用</button>
+              <span class="shift-total" id="shiftTotal"></span>
+            </div>
           </div>
           <div class="wb-msg" id="autoMsg">預覽欄的漢字可以直接點來改讀音。</div>
         </div>
@@ -162,12 +176,6 @@ export function renderEdit(root, songId) {
       <div id="zhAlign"></div>
     </dialog>
 
-    <dialog class="modal" id="dlgShift">
-      <div class="modal-head"><h3><span class="ms">swap_horiz</span>整體偏移</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
-      <p class="hint">整首的時間都早了或晚了一樣多時用。正數＝往後延，負數＝往前提早。</p>
-      <label class="shift-row">全部句子的時間加上 <input id="shiftSec" size="6" placeholder="例如 -1.5"> 秒</label>
-      <div class="modal-foot"><span class="hint" id="shiftMsg"></span><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="shiftApply">套用</button></div>
-    </dialog>
 
     <dialog class="modal" id="dlgHelp">
       <div class="modal-head"><h3><span class="ms">help</span>振假名寫法</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
@@ -405,11 +413,9 @@ export function renderEdit(root, songId) {
     root.querySelector('#rows').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
 
-  // ---------- 整體偏移 ----------
-  root.querySelector('#shiftApply').addEventListener('click', () => {
-    const shiftMsg = root.querySelector('#shiftMsg');
-    const d = Number(root.querySelector('#shiftSec').value.trim());
-    if (!d || !Number.isFinite(d)) { shiftMsg.textContent = '請輸入要加減的秒數，例如 1.5 或 -2。'; return; }
+  // ---------- 整體偏移（直接在工作列調，可以邊聽邊調） ----------
+  let shiftTotal = 0;
+  function shiftAll(d) {
     let n = 0;
     for (const r of rows) {
       const t = rowStart(r);
@@ -419,13 +425,29 @@ export function renderEdit(root, songId) {
       if (r.end_sec != null) r.end_sec = Math.max(0, Math.round((r.end_sec + d) * 100) / 100);
       n++;
     }
-    if (n) setDirty();
+    if (!n) { toolMsg.textContent = '還沒有任何句子有時間，不用偏移。'; return; }
+    shiftTotal = Math.round((shiftTotal + d) * 100) / 100;
+    setDirty();
     draw();
+    // 正在重複聽某一句時，跳到偏移後的新位置，馬上聽得出有沒有對準
+    if (loopRange) {
+      const i = rows.indexOf(loopRange.row);
+      loopRange = i >= 0 ? rangeOf(i) : null;
+      if (loopRange && ytReady) player.seekTo(loopRange.start, true);
+    }
+    root.querySelector('#shiftTotal').textContent = shiftTotal ? `這次共${shiftTotal > 0 ? '延後' : '提早'} ${Math.abs(shiftTotal)} 秒` : '';
     toolMsg.textContent = `已把 ${n} 句的時間${d > 0 ? '往後延' : '往前提早'} ${Math.abs(d)} 秒。記得按「儲存」。`;
-    shiftMsg.textContent = '';
-    root.querySelector('#shiftSec').value = '';
-    closeDlg('dlgShift');
-  });
+  }
+  root.querySelectorAll('[data-shift]').forEach((b) => b.addEventListener('click', () => shiftAll(Number(b.dataset.shift))));
+  const shiftInput = root.querySelector('#shiftSec');
+  const applyCustomShift = () => {
+    const d = Number(shiftInput.value.trim());
+    if (!d || !Number.isFinite(d)) { toolMsg.textContent = '請輸入要加減的秒數，例如 1.5 或 -2。'; return; }
+    shiftAll(d);
+    shiftInput.value = '';
+  };
+  root.querySelector('#shiftApply').addEventListener('click', applyCustomShift);
+  shiftInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCustomShift(); } });
 
   // ---------- 翻譯 ----------
   root.querySelector('#openGT').addEventListener('click', () => {
