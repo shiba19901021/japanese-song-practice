@@ -221,3 +221,14 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid
 details.card > summary { cursor: pointer; }
 .lrc-table td { vertical-align: top; }
 .lrc-peek { white-space: pre-line; margin-top: 4px; }
+
+/* 製作伴奏版 */
+.ktv-panel { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.ktv-panel h4 { margin: 0 0 6px; }
+.ktv-panel ol { margin: 0 0 8px; padding-left: 1.4em; }
+.ktv-panel li { margin: 4px 0; }
+.ktv-panel li .hint { display: block; }
+.ktv-panel label input { width: 100%; max-width: 420px; display: block; margin-top: 4px; }
+.ktv-panel .howto { margin-top: 6px; }
+.ktv-panel .howto summary { cursor: pointer; color: var(--accent); }
+.ktv-panel .howto ol, .ktv-panel .howto ul { margin: 6px 0; }

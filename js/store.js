@@ -183,12 +183,12 @@ export async function purgeSong(songId, { expect = {}, force = false } = {}) {
 }
 
 /** 把一首歌複製成新版本（例如伴奏），回傳新歌 */
-export async function copyAsVersion(songId, label = '伴奏', { expect = {}, force = false } = {}) {
+export async function copyAsVersion(songId, label = '伴奏', { expect = {}, force = false, youtubeUrl = null } = {}) {
   const newId = uid('s');
   await commit(expect, force, (fresh) => {
     const src = { ...fresh.songs.find((x) => x.song_id === songId) };
     if (!src.group_id) { src.group_id = uid('g'); src.version_label = src.version_label || '原曲'; src.sync_text = 'on'; }
-    const copy = { ...src, song_id: newId, version_label: label, youtube_url: null };
+    const copy = { ...src, song_id: newId, version_label: label, youtube_url: youtubeUrl };
     return { upsertSongs: [src, copy], linesBySong: { [newId]: linesOf(fresh, songId).map(strip) } };
   });
   return getSong(newId);

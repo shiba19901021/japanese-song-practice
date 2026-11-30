@@ -58,9 +58,39 @@ export function renderEdit(root, songId) {
         <label class="check"><input type="checkbox" id="syncText" ${syncOn ? 'checked' : ''}> 歌詞、振假名、翻譯和備註與其他版本同步（時間碼各自設定）</label>
         <p class="hint" id="syncHint">${syncOn ? '儲存時，這一版的文字會自動更新到其他版本。' : '目前各版本各改各的，不會自動合併。'}</p>
         <button type="button" class="btn" id="overwriteOthers">以這一版的文字覆蓋其他版本</button>
-      ` : '<p class="hint">只有一個版本。需要伴奏版時，按下面的按鈕複製一份，再填伴奏影片網址並打點。</p>'}
-      <button type="button" class="btn" id="copyVersion">複製成伴奏版</button>
+      ` : '<p class="hint">只有一個版本。需要伴奏（KTV）版時，按下面的按鈕。</p>'}
+      <button type="button" class="btn" id="copyVersion">製作伴奏（KTV）版</button>
       <span class="hint" id="versionMsg"></span>
+      <div class="ktv-panel" id="ktvPanel" hidden>
+        <h4>製作伴奏（KTV）版</h4>
+        <ol>
+          <li>先準備好這首歌<b>原影片</b>的音檔或影片檔。
+            <span class="hint">請用整段、不要剪；這樣伴奏版的時間和原曲一模一樣，不用重新打點。</span></li>
+          <li>用 <a href="https://myedit.online/tw/audio-editor/vocal-remover/edit" target="_blank" rel="noopener noreferrer">MyEdit 去人聲</a>（每天可以免費用一次）把人聲去掉。</li>
+          <li>去人聲下載的是 MP3，YouTube 不收 MP3，要先做成影片，再上傳到 YouTube。隱私設定選「公開」或「不公開」，不要選「私人」（私人影片沒辦法放進網站）。
+            <details class="howto">
+              <summary>怎麼把 MP3 做成影片？（用 Clipchamp，免費）</summary>
+              <ol>
+                <li>打開 Clipchamp：Windows 11 內建，在「開始」選單搜尋「Clipchamp」；Mac 或其他電腦用瀏覽器開 <a href="https://app.clipchamp.com/" target="_blank" rel="noopener noreferrer">app.clipchamp.com</a>。第一次要登入 Microsoft 帳號。</li>
+                <li>按「建立新影片」，把去人聲的 MP3 和一個畫面拖進去。畫面二選一：
+                  <ul>
+                    <li><b>原影片檔（推薦）</b>：放到時間軸上，在原影片上按右鍵把它的聲音刪掉（或把音量調到 0），再把 MP3 放到下面，兩個都從 0 秒開始。畫面和伴奏會完全對齊。</li>
+                    <li><b>一張圖片</b>（例如專輯封面）：放到時間軸上，把圖片右邊拉長到和 MP3 一樣長。</li>
+                  </ul></li>
+                <li>先播放幾段確認聲音和畫面對得上，再按右上角「匯出」，選 720p。</li>
+                <li>匯出的 MP4 上傳到 YouTube（<a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> →「建立」→「上傳影片」）。</li>
+              </ol>
+              <p class="hint">上傳後如果 YouTube 顯示版權聲明、或影片不能嵌入，網站就播不了，只能換別的做法。</p>
+            </details></li>
+          <li>把 YouTube 網址貼在下面，按「建立伴奏版」。歌詞、振假名、翻譯、時間碼、開始和結束時間都會從這一版複製過去。</li>
+        </ol>
+        <label>伴奏影片的 YouTube 網址 <input id="ktvUrl" placeholder="https://youtu.be/…"></label>
+        <div class="row-tools">
+          <button type="button" class="btn primary" id="ktvCreate">建立伴奏版</button>
+          <button type="button" class="btn" id="ktvCancel">取消</button>
+          <span class="hint" id="ktvMsg"></span>
+        </div>
+      </div>
     </div>` : ''}
 
     <div class="card">
@@ -542,14 +572,25 @@ export function renderEdit(root, songId) {
     const ok = await runWrite(btn, vmsg, (force) => overwriteOthers(songId, { expect: snapshot(versions.map((v) => v.song_id)), force }));
     if (ok) vmsg.textContent = `已覆蓋「${names}」的文字`;
   });
-  root.querySelector('#copyVersion')?.addEventListener('click', async (e) => {
+  const ktvPanel = root.querySelector('#ktvPanel');
+  root.querySelector('#copyVersion')?.addEventListener('click', () => {
+    ktvPanel.hidden = false;
+    root.querySelector('#ktvUrl').focus();
+  });
+  root.querySelector('#ktvCancel')?.addEventListener('click', () => { ktvPanel.hidden = true; });
+  root.querySelector('#ktvCreate')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
+    const kmsg = root.querySelector('#ktvMsg');
+    const url = root.querySelector('#ktvUrl').value.trim();
+    if (!parseVideoId(url)) { kmsg.textContent = '看不懂這個 YouTube 網址'; kmsg.classList.add('error'); return; }
+    if (parseVideoId(url) === parseVideoId(song.youtube_url)) { kmsg.textContent = '這是原曲的影片，請貼伴奏影片的網址'; kmsg.classList.add('error'); return; }
+    kmsg.classList.remove('error');
     if (dirty) {
-      if (!confirm('要先儲存目前的修改，再複製嗎？')) return;
+      if (!confirm('要先儲存目前的修改，再建立伴奏版嗎？')) return;
       if (!(await doSave(btn))) return;
     }
-    const copy = await runWrite(btn, vmsg, (force) => copyAsVersion(songId, '伴奏', { expect: snapshot([songId]), force }), { busyText: '複製中…' });
-    if (copy) location.hash = '#/edit/' + copy.song_id;
+    const copy = await runWrite(btn, kmsg, (force) => copyAsVersion(songId, '伴奏', { expect: snapshot([songId]), force, youtubeUrl: url }), { busyText: '建立中…' });
+    if (copy) location.hash = '#/play/' + copy.song_id;
   });
   root.querySelector('#deleteBtn')?.addEventListener('click', async (e) => {
     const name = song.version_label ? `「${song.title}」的${song.version_label}版` : `「${song.title}」`;
