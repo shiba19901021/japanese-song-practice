@@ -1,6 +1,6 @@
 // 編輯畫面：歌曲資料、逐句文字、版本（原曲／伴奏）設定。打點在「打點」畫面。
 
-import { getSong, getLines, saveSong, deleteSong, getVersions, copyAsVersion, setGroupSync, overwriteOthers, snapshot } from '../store.js';
+import { splitTags, getSong, getLines, saveSong, deleteSong, getVersions, copyAsVersion, setGroupSync, overwriteOthers, snapshot } from '../store.js';
 import { parseVideoId, loadYouTubeApi, ERROR_TEXT } from '../youtube.js';
 import { esc, parseTime, formatTime } from '../util.js';
 import { parseRuby, serializeRuby, rubyToPlain } from '../ruby.js';
@@ -25,41 +25,36 @@ export function renderEdit(root, songId) {
     <div class="page-head">
       <h2>${song ? '編輯歌曲' : '新增歌曲'} ${song?.version_label ? `<span class="tag">${esc(song.version_label)}</span>` : ''}</h2>
       <div class="actions">
-        ${song ? `<a class="btn" href="#/tap/${esc(song.song_id)}">打點</a><a class="btn" href="#/play/${esc(song.song_id)}">到播放畫面</a>` : ''}
-        <a class="btn" href="#/">回列表</a>
+        ${song ? `<a class="btn" href="#/tap/${esc(song.song_id)}"><span class="ms">touch_app</span>打點</a><a class="btn" href="#/play/${esc(song.song_id)}"><span class="ms">play_circle</span>到播放畫面</a>` : ''}
+        <a class="btn" href="#/"><span class="ms">arrow_back</span>回列表</a>
       </div>
     </div>
     ${song && !song.youtube_url ? '<p class="notice">這是新複製的版本，請先填入這個版本的 YouTube 影片網址，再按儲存。</p>' : ''}
     ${song?.updated_by ? `<p class="hint">最後修改：${esc(song.updated_by)}，${esc(new Date(song.updated_at).toLocaleString('zh-TW', { hour12: false }))}</p>` : ''}
+    <div class="edit-top ${song ? '' : 'single'}">
     <form id="songForm" class="card form-grid" autocomplete="off">
+      <h3 class="wide"><span class="ms">music_note</span>歌曲基本資訊</h3>
       <label>曲名<input name="title" required value="${esc(song?.title)}"></label>
       <label>歌手<input name="artist" value="${esc(song?.artist)}"></label>
       <label class="wide">YouTube 影片網址<input name="youtube_url" required value="${esc(song?.youtube_url)}" placeholder="https://youtu.be/…"></label>
       <label>從幾分幾秒開始<input name="clip_start_sec" value="${esc(formatTime(song?.clip_start_sec))}" placeholder="例如 0:15，空白＝影片開頭"></label>
       <label>到幾分幾秒結束<input name="clip_end_sec" value="${esc(formatTime(song?.clip_end_sec))}" placeholder="例如 5:38，空白＝影片結尾"></label>
       <p class="hint wide">整場演唱會的影片，用這兩格設定這首歌的範圍。時間可以寫「5:38」或「338」，也可以帶小數。</p>
+      <label class="wide">標籤<input name="tags" value="${esc(song?.tags)}" placeholder="例如：演唱會, 想練（用逗號分隔，可以留空）"></label>
       ${versions.length > 1 ? `<label>版本名稱<input name="version_label" value="${esc(song.version_label)}" placeholder="例如 原曲、伴奏"></label>` : ''}
     </form>
 
-    <details class="card" id="lrcBox" ${song ? '' : 'open'}>
-      <summary><b>從 LRCLIB 搜尋歌詞</b></summary>
-      <p class="hint">用上面填的曲名和歌手搜尋。LRCLIB 的時間碼是對錄音室版本的：MV 通常只差幾秒，用「整體偏移」調；演唱會現場版大多對不上，建議只匯入文字，再用「打點」。</p>
-      <button type="button" class="btn" id="lrcSearch">搜尋歌詞</button>
-      <label class="check"><input type="checkbox" id="lrcTextOnly"> 只匯入文字（不要時間碼）</label>
-      <span class="hint" id="lrcMsg"></span>
-      <div id="lrcResults"></div>
-    </details>
 
     ${song ? `
     <div class="card">
-      <h3>版本</h3>
+      <h3><span class="ms">layers</span>版本</h3>
       ${others.length ? `
         <p>這首歌還有：${others.map((o) => `<a href="#/edit/${esc(o.song_id)}">${esc(o.version_label || '未命名版本')}</a>`).join('、')}</p>
         <label class="check"><input type="checkbox" id="syncText" ${syncOn ? 'checked' : ''}> 歌詞、振假名、翻譯和備註與其他版本同步（時間碼各自設定）</label>
         <p class="hint" id="syncHint">${syncOn ? '儲存時，這一版的文字會自動更新到其他版本。' : '目前各版本各改各的，不會自動合併。'}</p>
         <button type="button" class="btn" id="overwriteOthers">以這一版的文字覆蓋其他版本</button>
       ` : '<p class="hint">只有一個版本。需要伴奏（KTV）版時，按下面的按鈕。</p>'}
-      <button type="button" class="btn" id="copyVersion">製作伴奏（KTV）版</button>
+      <button type="button" class="btn" id="copyVersion"><span class="ms">graphic_eq</span>製作伴奏（KTV）版</button>
       <span class="hint" id="versionMsg"></span>
       <div class="ktv-panel" id="ktvPanel" hidden>
         <h4>製作伴奏（KTV）版</h4>
@@ -92,17 +87,27 @@ export function renderEdit(root, songId) {
         </div>
       </div>
     </div>` : ''}
+    </div>
+
+    <details class="card" id="lrcBox" ${song ? '' : 'open'}>
+      <summary><span class="ms">cloud_download</span> 從 LRCLIB 搜尋與匯入歌詞</summary>
+      <p class="hint">用上面填的曲名和歌手搜尋。LRCLIB 的時間碼是對錄音室版本的：MV 通常只差幾秒，用「整體偏移」調；演唱會現場版大多對不上，建議只匯入文字，再用「打點」。</p>
+      <button type="button" class="btn" id="lrcSearch"><span class="ms">search</span>搜尋歌詞</button>
+      <label class="check"><input type="checkbox" id="lrcTextOnly"> 只匯入文字（不要時間碼）</label>
+      <span class="hint" id="lrcMsg"></span>
+      <div id="lrcResults"></div>
+    </details>
 
     <div class="card">
-      <h3>歌詞（一句一列）</h3>
+      <h3><span class="ms">lyrics</span>歌詞（一句一列）</h3>
       <p class="hint">日文的振假名寫法：<code>今日{きょう}</code>（讀音套用到前面連續的漢字）、<code>東京|大学{だいがく}</code>（用 | 隔開）、<code>[本気]{マジ}</code>（中括號指定範圍）。時間碼建議用「打點」畫面處理。</p>
       <div class="row-tools">
-        <button type="button" class="btn" id="autoRuby">自動標振假名</button>
+        <button type="button" class="btn" id="autoRuby"><span class="ms">auto_fix_high</span>自動標振假名</button>
         <span class="hint" id="autoMsg">只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。</span>
       </div>
       <p class="hint">預覽欄裡的漢字可以直接點，修改讀音。自動標的讀音不一定對，請對照歌曲確認。</p>
       <div class="row-tools">
-        <button type="button" class="btn" id="openGT">用 Google 翻譯開啟</button>
+        <button type="button" class="btn" id="openGT"><span class="ms">translate</span>用 Google 翻譯開啟</button>
         <span class="hint">會開新分頁，把整首日文（不含振假名）帶進 Google 翻譯。翻好後複製結果，貼到下面的「整段貼上中文翻譯」。</span>
       </div>
       <details class="paste-box" id="zhPasteBox">
@@ -116,7 +121,7 @@ export function renderEdit(root, songId) {
       <div class="edit-player">
         <div class="video-box"><div id="yt"></div><div class="video-msg" hidden></div></div>
         <div class="edit-player-controls">
-          <div><button type="button" class="btn" id="epPlay">▶ 播放／暫停</button></div>
+          <div><button type="button" class="btn" id="epPlay"><span class="ms">play_arrow</span>播放／暫停</button></div>
           <label class="check"><input type="checkbox" id="epLoop" checked> 重複播放這一句</label>
           <label>速度 <select id="epRate">
             <option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1" selected>1 倍</option>
@@ -138,14 +143,14 @@ export function renderEdit(root, songId) {
         <thead><tr><th>#</th><th>開始時間</th><th>日文（振假名格式）</th><th>預覽（點漢字改讀音）</th><th>讀音</th><th>中文</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
-      <button type="button" class="btn" id="addRow">＋ 新增一句</button>
+      <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
     </div>
 
     <div class="save-bar">
       ${song ? `<button type="button" class="btn danger" id="deleteBtn">${versions.length > 1 ? '把這個版本丟到垃圾桶' : '丟到垃圾桶'}</button>` : ''}
       <span class="spacer"></span>
       <span id="msg" class="hint"></span>
-      <button class="btn primary" id="saveBtn">儲存</button>
+      <button class="btn primary" id="saveBtn"><span class="ms">save</span>儲存</button>
     </div>
   `;
 
@@ -528,6 +533,7 @@ export function renderEdit(root, songId) {
       ...(song || {}), title, artist: String(f.get('artist')).trim() || null,
       youtube_url: url, clip_start_sec: cs, clip_end_sec: ce,
       lrclib_id: lrclibId,
+      tags: splitTags(f.get('tags')).join(', ') || null,
     };
     if (f.has('version_label')) songData.version_label = String(f.get('version_label')).trim() || null;
     return { errors, songData, lines };

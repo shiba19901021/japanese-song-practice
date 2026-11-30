@@ -29,7 +29,9 @@ preloadGis();
 try { localStorage.removeItem('jsp.localdb.v1'); } catch { /* 忽略 */ }
 
 function drawNav() {
-  nav.innerHTML = `${hasValidToken() && currentEmail() ? `<span class="who">${esc(currentEmail())}</span>` : ''}${isLoaded() ? '<a href="#/trash">垃圾桶</a>' : ''}<a href="#/settings">設定</a>`;
+  nav.innerHTML = `${hasValidToken() && currentEmail() ? `<span class="who"><span class="ms">alternate_email</span>${esc(currentEmail())}</span>` : ''}`
+    + `${isLoaded() ? '<a class="icon" href="#/trash" title="垃圾桶" aria-label="垃圾桶"><span class="ms">delete</span></a>' : ''}`
+    + '<a class="icon" href="#/settings" title="設定" aria-label="設定"><span class="ms">settings</span></a>';
 }
 
 /** 確保可以使用資料；不行時畫出對應畫面並回傳 false */

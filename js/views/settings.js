@@ -23,14 +23,14 @@ export function renderSettings(root, { problem, onDone } = {}) {
     </form>
 
     <div class="card">
-      <h3>帳號</h3>
+      <h3><span class="ms">account_circle</span>帳號</h3>
       <p>${hasValidToken() ? `已登入：${esc(currentEmail() || '（拿不到信箱）')}` : '尚未登入'}</p>
       ${hasValidToken() ? '<button class="btn" id="logout">登出</button>' : ''}
     </div>
 
     <div class="card">
-      <h3>試算表的工作表</h3>
-      <p class="hint">試算表需要 <code>songs</code> 和 <code>lines</code> 兩張工作表，第一列是欄位名稱。新的空白試算表可以按下面的按鈕自動建立；已有資料的不會被動到，只會補上缺少的欄位。</p>
+      <h3><span class="ms">table_chart</span>試算表的工作表</h3>
+      <p class="hint">試算表需要 <code>songs</code>、<code>lines</code>、<code>favorites</code> 三張工作表，第一列是欄位名稱。新的空白試算表可以按下面的按鈕自動建立；已有資料的不會被動到，只會補上缺少的欄位。</p>
       <button class="btn" id="setup">建立工作表／補齊欄位</button> <span class="hint" id="setupMsg"></span>
     </div>
   `;
@@ -75,9 +75,10 @@ export function renderSettings(root, { problem, onDone } = {}) {
 export function renderLogin(root, { onDone } = {}) {
   root.innerHTML = `
     <div class="login card">
+      <div class="logo"><span class="ms">music_note</span></div>
       <h2>唱歌學日文</h2>
       <p>請用 Google 帳號登入。只有被分享歌庫試算表的帳號看得到內容。</p>
-      <p><button class="btn primary big" id="login">用 Google 登入</button></p>
+      <p><button class="btn primary big" id="login"><span class="ms">login</span>用 Google 登入</button></p>
       <p class="hint" id="loginMsg"></p>
       <p class="hint">第一次登入時，Google 會顯示「這個應用程式未經 Google 驗證」，這是正常的：點「繼續」，並勾選允許存取試算表。</p>
       <p><a href="#/settings">設定</a></p>

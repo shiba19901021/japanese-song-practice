@@ -36,29 +36,34 @@ export function renderTap(root, songId) {
     <div class="tap-layout">
       <div class="tap-video">
         <div class="video-box"><div id="yt"></div><div class="video-msg" hidden></div></div>
+        <div class="tap-clock"><b id="nowT">0:00.0</b><span>目前影片時間</span></div>
         <div class="tap-controls">
-          <button class="btn" id="playBtn">▶ 播放／暫停</button>
-          <button class="btn" id="fromStart">從這首歌開頭</button>
+          <button class="btn" id="fromStart"><span class="ms">first_page</span>從這首歌開頭</button>
+          <button class="btn primary big" id="playBtn"><span class="ms">play_arrow</span>播放／暫停</button>
           <label>速度 <select id="rate">
             <option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1" selected>1 倍</option>
           </select></label>
-          <span class="now">目前 <b id="nowT">0:00.0</b></span>
         </div>
         <div class="card keys-help">
-          <div><kbd>Enter</kbd> 記下目前這句的開始時間，跳到下一句</div>
-          <div><kbd>Backspace</kbd> 回到上一句重打（影片倒回 ${REWIND_SEC} 秒前）</div>
-          <div><kbd>空白鍵</kbd> 播放／暫停</div>
-          <div class="hint">點句子可以選擇要從哪一句開始打；點時間可以跳過去試聽；±0.1 秒微調。</div>
+          <h3><span class="ms">keyboard</span>打點鍵盤指引</h3>
+          <div class="key-row"><kbd>Enter</kbd><span>記下目前這句的開始時間，跳到下一句</span></div>
+          <div class="key-row"><kbd>Backspace</kbd><span>回到上一句重打（影片倒回 ${REWIND_SEC} 秒前）</span></div>
+          <div class="key-row"><kbd>空白鍵</kbd><span>播放／暫停</span></div>
+          <div class="hint">點句子可以選擇要從哪一句開始打；按 ▶ 試聽；±0.1 秒微調。</div>
         </div>
       </div>
-      <div class="tap-list-wrap">
-        <ol class="tap-list" id="tapList"></ol>
+      <div>
+        <div class="card tap-progress" id="tapProgress"></div>
+        <div class="tap-list-wrap">
+          <ol class="tap-list" id="tapList"></ol>
+        </div>
       </div>
     </div>
     <div class="save-bar"><span id="msg" class="hint"></span><button class="btn primary" id="saveBtn">儲存時間軸</button></div>
   `;
 
   const listEl = root.querySelector('#tapList');
+  const progressEl = root.querySelector('#tapProgress');
   const msg = root.querySelector('#msg');
   const setDirty = (v) => { dirty = v; msg.textContent = v ? '有未儲存的變更' : ''; msg.classList.remove('error'); };
 
@@ -69,16 +74,25 @@ export function renderTap(root, songId) {
       const bad = t != null && prev != null && t < prev;
       return `
       <li data-i="${i}" class="${i === pointer ? 'pointer' : ''} ${bad ? 'bad' : ''}">
-        <span class="mark">${i === pointer ? '▶' : i + 1}</span>
-        <input class="t" value="${esc(formatTime(t, 2))}" size="8" title="${bad ? '比上一句還早，請檢查' : '可以直接輸入時間'}">
-        <span class="nudge">
-          <button class="btn small" data-act="minus" title="提早 0.1 秒">−0.1</button>
-          <button class="btn small" data-act="plus" title="延後 0.1 秒">+0.1</button>
-          <button class="btn small" data-act="listen" title="跳到這裡試聽" ${t == null ? 'disabled' : ''}>▶</button>
-        </span>
+        <span class="pointer-tag tag"><span class="ms">star</span>下一個要打點的句子（按 Enter）</span>
+        <div class="head">
+          <span class="mark">#${String(i + 1).padStart(2, '0')}</span>
+          ${t != null ? '<span class="tag mint">已打點</span>' : '<span class="tag muted">待打點</span>'}
+          <input class="t" value="${esc(formatTime(t, 2))}" size="8" title="${bad ? '比上一句還早，請檢查' : '可以直接輸入時間'}">
+          <span class="nudge">
+            <button class="btn small" data-act="minus" title="提早 0.1 秒">−0.1</button>
+            <button class="btn small" data-act="plus" title="延後 0.1 秒">+0.1</button>
+          </span>
+          <span class="spacer"></span>
+          <button class="btn small" data-act="listen" title="跳到這裡試聽" ${t == null ? 'disabled' : ''}><span class="ms">play_arrow</span>試聽</button>
+        </div>
         <span class="jp">${rubyToHtml(l.jp_ruby)}</span>
+        ${l.zh ? `<span class="zh">${esc(l.zh)}</span>` : ''}
       </li>`;
     }).join('');
+    const done = times.filter((x) => x.start_sec != null).length;
+    const pct = lines.length ? Math.round(done / lines.length * 100) : 0;
+    progressEl.innerHTML = `<span>打點進度：<b>${done} / ${lines.length}</b> 句</span><span class="hint">${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div>`;
   }
   drawList();
 

@@ -40,18 +40,23 @@ export function renderPlayer(root, songId) {
         <div id="yt"></div>
         <div class="video-msg" hidden></div>
         <div class="side left">
-          <button data-cmd="first" title="回第一句（↓）">⏮</button>
-          <button data-cmd="prev" title="上一句（←）">◀</button>
-          <button data-cmd="replay" title="重播這句（↑）">↻</button>
+          <button data-cmd="first" title="回第一句（↓）"><span class="ms">first_page</span><span class="lbl">第一句</span></button>
+          <button data-cmd="prev" title="上一句（←）"><span class="ms">skip_previous</span><span class="lbl">上一句</span></button>
+          <button data-cmd="replay" title="重播這句（↑）"><span class="ms">replay</span><span class="lbl">重播這句</span></button>
         </div>
         <div class="side right">
-          <button data-cmd="next" title="下一句（→）">▶</button>
-          <button data-cmd="loop" title="單句循環">🔁</button>
-          <button data-cmd="fs" title="全螢幕">⛶</button>
+          <button data-cmd="next" title="下一句（→）"><span class="ms">skip_next</span><span class="lbl">下一句</span></button>
+          <button data-cmd="loop" title="單句循環"><span class="ms">repeat_one</span><span class="lbl">單句循環</span></button>
+          <button data-cmd="fs" title="全螢幕"><span class="ms">fullscreen</span><span class="lbl">全螢幕</span></button>
+        </div>
+        <div class="fs-bar">
+          <button class="btn small" data-cmd="fs"><span class="ms">close</span>退出全螢幕</button>
+          <span class="fs-title">${esc(song.title)}</span><span class="fs-artist">${esc(song.artist || '')}</span>
+          ${song.version_label ? `<span class="tag">${esc(song.version_label)}</span>` : ''}
         </div>
       </div>
       <div class="lyric-panel">
-        <div class="cur"><div class="zh"></div><div class="jp"></div></div>
+        <div class="cur"><div class="zh"></div><div class="jp"></div><div class="line-progress"><i></i></div></div>
         <div class="next"><div class="zh"></div><div class="jp"></div></div>
       </div>
     </div>
@@ -106,7 +111,8 @@ export function renderPlayer(root, songId) {
   const nextEl = stage.querySelector('.next');
   const msgEl = stage.querySelector('.video-msg');
   const loopBtn = stage.querySelector('[data-cmd="loop"]');
-  const fsBtn = stage.querySelector('[data-cmd="fs"]');
+  const fsBtn = stage.querySelector('.side [data-cmd="fs"]');
+  const progEl = stage.querySelector('.line-progress i');
   const abInfo = root.querySelector('#abInfo');
   const rateSel = root.querySelector('#rate');
 
@@ -240,6 +246,11 @@ export function renderPlayer(root, songId) {
     if (cur >= 0) { const k = timed.findIndex((x) => x.i === cur); nxt = k + 1 < timed.length ? timed[k + 1].i : -1; }
     else nxt = upcomingAt(tl);
 
+    // 這一句的播放進度（從這句開始到這句結束），不是逐字
+    if (progEl) {
+      const p = cur >= 0 ? Math.min(1, Math.max(0, (tl - lines[cur].start_sec) / Math.max(0.1, endOf(cur) - lines[cur].start_sec))) : 0;
+      progEl.style.width = (p * 100).toFixed(1) + '%';
+    }
     const key = cur + ',' + nxt;
     if (key !== lastShown) { lastShown = key; fill(curEl, cur); fill(nextEl, nxt); }
     const listIdx = cur >= 0 ? cur : s;
@@ -404,7 +415,7 @@ export function renderPlayer(root, songId) {
   function syncFs() {
     const on = fsElement() === stage || stage.classList.contains('pseudo-fs');
     stage.classList.toggle('is-fs', on);
-    fsBtn.textContent = on ? '⤡' : '⛶';
+    fsBtn.innerHTML = on ? '<span class="ms">fullscreen_exit</span><span class="lbl">縮小</span>' : '<span class="ms">fullscreen</span><span class="lbl">全螢幕</span>';
     fsBtn.title = on ? '縮小全螢幕' : '全螢幕';
   }
   document.addEventListener('fullscreenchange', syncFs);

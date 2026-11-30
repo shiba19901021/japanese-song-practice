@@ -14,7 +14,7 @@ export function renderTrash(root) {
     </div>
     <p class="hint">刪除的歌會先放在這裡，歌詞和時間碼都還在，可以還原。放多久都不會自動清掉。<span id="trashMsg"></span></p>
     ${songs.length ? `<ul class="song-list">${songs.map((s) => `
-      <li data-id="${esc(s.song_id)}">
+      <li class="row" data-id="${esc(s.song_id)}">
         <span class="song-main">
           <span class="song-title">${esc(s.title || '（未命名）')}</span>
           ${s.version_label ? `<span class="tag">${esc(s.version_label)}</span>` : ''}

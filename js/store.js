@@ -5,7 +5,7 @@
 //   3. 用一個批次請求寫入（全部成功或全部不動）
 //   4. 再讀一次，確認寫入結果並更新記憶體
 
-import { readAll, writeChanges } from './sheets.js';
+import { readAll, writeChanges, editRows } from './sheets.js';
 import { currentEmail } from './auth.js';
 import { SONG_FIELDS, LINE_FIELDS } from './fields.js';
 import { uid } from './util.js';
@@ -70,6 +70,30 @@ export function listSongGroups() {
   }
   return [...groups.values()].map((vs) => { vs.sort(versionOrder); return { main: vs[0], versions: vs }; })
     .sort((a, b) => String(a.main.title).localeCompare(String(b.main.title), 'ja'));
+}
+
+// ---------- 標籤、最愛 ----------
+/** 標籤文字（逗號分隔）→ 陣列 */
+export function splitTags(text) {
+  return [...new Set(String(text || '').split(/[,，、]/).map((t) => t.trim()).filter(Boolean))];
+}
+/** 目前登入的人有沒有把這些歌（同一首歌的各版本）加入最愛 */
+export function isFavorite(songIds) {
+  const me = (currentEmail() || '').toLowerCase();
+  return (db?.favorites || []).some((f) => String(f.email).toLowerCase() === me && songIds.includes(f.song_id));
+}
+/**
+ * 加入／移除最愛。songIds：同一首歌的各版本（移除時全部拿掉），加入時記在 songIds[0]。
+ * 直接重讀最新資料再改，不做編輯衝突檢查（最愛是每個人自己的）。
+ */
+export async function setFavorite(songIds, on) {
+  const me = currentEmail();
+  if (!me) throw new Error('拿不到登入的帳號，請重新登入。');
+  const fresh = await readAll();
+  const mine = fresh.favorites.filter((f) => String(f.email).toLowerCase() === me.toLowerCase() && songIds.includes(f.song_id));
+  if (on && !mine.length) await editRows(fresh, 'favorites', { append: [{ email: me, song_id: songIds[0], added_at: new Date().toISOString() }] });
+  if (!on && mine.length) await editRows(fresh, 'favorites', { deleteRows: mine.map((f) => f._row) });
+  db = await readAll();
 }
 
 /** 記下這些歌目前的 updated_at，存檔時用來偵測衝突 */

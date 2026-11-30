@@ -4,11 +4,12 @@
 // 欄位用「名稱」對應，所以在試算表裡調整欄位順序沒關係；多出來的欄位會保留。
 
 import { getToken, invalidateToken } from './auth.js';
-import { SONG_FIELDS, LINE_FIELDS } from './fields.js';
+import { SONG_FIELDS, LINE_FIELDS, FAV_FIELDS } from './fields.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/';
 const SHEET_KEY = 'jsp.spreadsheetId';
-export const SHEETS = { songs: SONG_FIELDS, lines: LINE_FIELDS };
+export const SHEETS = { songs: SONG_FIELDS, lines: LINE_FIELDS, favorites: FAV_FIELDS };
+const NAMES = Object.keys(SHEETS);
 
 export class SheetError extends Error {
   constructor(message, code) { super(message); this.code = code; }
@@ -62,18 +63,14 @@ export async function readAll() {
   const missing = Object.keys(SHEETS).filter((t) => byTitle[t] == null);
   if (missing.length) throw new SheetError(`試算表裡缺少工作表：${missing.join('、')}`, 'needs-setup');
 
-  const data = await call('/values:batchGet?ranges=songs&ranges=lines&valueRenderOption=UNFORMATTED_VALUE');
-  const [songsRange, linesRange] = data.valueRanges;
-  const songs = parseTable(songsRange.values || [], 'songs');
-  const lines = parseTable(linesRange.values || [], 'lines');
-  return {
-    title: info.properties.title,
-    songs: songs.rows, lines: lines.rows,
-    meta: {
-      songs: { sheetId: byTitle.songs, header: songs.header },
-      lines: { sheetId: byTitle.lines, header: lines.header },
-    },
-  };
+  const data = await call('/values:batchGet?' + NAMES.map((n) => 'ranges=' + n).join('&') + '&valueRenderOption=UNFORMATTED_VALUE');
+  const out = { title: info.properties.title, meta: {} };
+  NAMES.forEach((name, i) => {
+    const t = parseTable(data.valueRanges[i].values || [], name);
+    out[name] = t.rows;
+    out.meta[name] = { sheetId: byTitle[name], header: t.header };
+  });
+  return out;
 }
 
 function parseTable(values, name) {
@@ -105,7 +102,7 @@ export async function setupSheets() {
     const res = await call(':batchUpdate', { method: 'POST', body: { requests: add.map((title) => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) } });
     res.replies.forEach((rep, i) => { byTitle[add[i]] = rep.addSheet.properties.sheetId; });
   }
-  const data = await call('/values:batchGet?ranges=songs!1:1&ranges=lines!1:1');
+  const data = await call('/values:batchGet?' + NAMES.map((n) => `ranges=${n}!1:1`).join('&'));
   const requests = [];
   Object.keys(SHEETS).forEach((name, i) => {
     const header = (data.valueRanges[i].values?.[0] || []).map((h) => String(h).trim());
@@ -124,6 +121,15 @@ export async function setupSheets() {
 }
 
 // ---------- 寫入 ----------
+/** 在某張表加列、刪列（給「最愛」用；同一個 batchUpdate） */
+export async function editRows(fresh, name, { append = [], deleteRows = [] }) {
+  const m = fresh.meta[name];
+  const requests = [];
+  if (append.length) requests.push({ appendCells: { sheetId: m.sheetId, rows: append.map((o) => ({ values: rowCells(m.header, o) })), fields: 'userEnteredValue' } });
+  for (const b of rowsToBlocks(deleteRows)) requests.push({ deleteDimension: { range: { sheetId: m.sheetId, dimension: 'ROWS', startIndex: b.start, endIndex: b.end } } });
+  if (requests.length) await call(':batchUpdate', { method: 'POST', body: { requests } });
+}
+
 function cell(v) {
   if (v === null || v === undefined || v === '') return {};
   if (typeof v === 'number' && Number.isFinite(v)) return { userEnteredValue: { numberValue: v } };
