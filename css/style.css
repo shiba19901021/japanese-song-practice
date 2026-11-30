@@ -424,3 +424,46 @@ details.card > summary .ms { color: var(--mint); }
   .song-row .tags, .song-row .clip { display: none; }
   .chip-label { flex-basis: 100%; margin: 4px 0 0; }
 }
+
+/* ---------- 編輯頁：歌詞工作列＋彈出視窗 ---------- */
+.lyrics-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lyrics-head h3 { margin: 0; }
+.workbar { position: sticky; top: 61px; z-index: 4; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start;
+  margin: 12px -20px 4px; padding: 12px 20px; background: rgba(28, 30, 40, .96); backdrop-filter: blur(8px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.workbar.no-video { grid-template-columns: 1fr; }
+.wb-player .video-box { border-radius: 10px; }
+.wb-player-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; font-size: .86rem; }
+.wb-player-controls label { display: inline-flex; align-items: center; gap: 6px; }
+.wb-player-controls select { padding: 2px 6px; }
+.wb-player-controls .hint { flex-basis: 100%; font-size: .8rem; }
+.wb-tools { display: flex; flex-direction: column; gap: 8px; }
+.wb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.wb-label { width: 4.6em; font-size: .78rem; font-weight: 700; color: var(--dim); letter-spacing: .06em; }
+.wb-msg { font-size: .86rem; color: var(--mint); min-height: 1.4em; padding: 0 4px; }
+.wb-msg.error { color: var(--danger); }
+
+dialog.modal { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--text); box-shadow: 0 24px 60px -10px rgba(0, 0, 0, .7); }
+dialog.modal.wide { width: min(900px, calc(100vw - 32px)); }
+dialog.modal::backdrop { background: rgba(6, 7, 10, .65); backdrop-filter: blur(3px); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.modal-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--text-hi); font-size: 1.1rem; }
+.modal-head h3 .ms { color: var(--accent); }
+dialog.modal textarea { margin: 8px 0; resize: vertical; }
+.modal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.modal-foot .hint { margin-right: auto; }
+.shift-row { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 10px 0; }
+.shift-row input { width: 7em; font-family: var(--mono); }
+.help-list { margin: 8px 0; padding-left: 1.2em; }
+.help-list li { margin: 6px 0; }
+@media (max-width: 860px) {
+  .workbar { position: static; grid-template-columns: 1fr; margin: 12px 0 4px; padding: 10px 0; background: transparent; border: 0; }
+}
+/* 工作列緊湊一點：工具分兩欄，影片小一點 */
+.workbar { grid-template-columns: 250px minmax(0, 1fr); padding-top: 10px; padding-bottom: 10px; }
+.wb-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wb-group { padding: 6px 8px; gap: 6px; }
+.wb-group .btn { padding: 5px 10px; font-size: .86rem; }
+.wb-msg { grid-column: 1 / -1; }
+.wb-player-controls { margin-top: 6px; gap: 4px 10px; }
+@media (max-width: 1000px) { .wb-tools { grid-template-columns: 1fr; } }

@@ -98,53 +98,88 @@ export function renderEdit(root, songId) {
       <div id="lrcResults"></div>
     </details>
 
-    <div class="card">
-      <h3><span class="ms">lyrics</span>歌詞（一句一列）</h3>
-      <p class="hint">日文的振假名寫法：<code>今日{きょう}</code>（讀音套用到前面連續的漢字）、<code>東京|大学{だいがく}</code>（用 | 隔開）、<code>[本気]{マジ}</code>（中括號指定範圍）。時間碼建議用「打點」畫面處理。</p>
-      <div class="row-tools">
-        <button type="button" class="btn" id="autoRuby"><span class="ms">auto_fix_high</span>自動標振假名</button>
-        <span class="hint" id="autoMsg">只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。</span>
+    <div class="card lyrics-card">
+      <div class="lyrics-head">
+        <h3><span class="ms">lyrics</span>歌詞（一句一列）</h3>
+        <button type="button" class="btn small" data-open="dlgHelp"><span class="ms">help</span>振假名寫法</button>
       </div>
-      <p class="hint">預覽欄裡的漢字可以直接點，修改讀音。自動標的讀音不一定對，請對照歌曲確認。</p>
-      <div class="row-tools">
-        <button type="button" class="btn" id="openGT"><span class="ms">translate</span>用 Google 翻譯開啟</button>
-        <span class="hint">會開新分頁，把整首日文（不含振假名）帶進 Google 翻譯。翻好後複製結果，貼到下面的「整段貼上中文翻譯」。</span>
-      </div>
-      <details class="paste-box" id="zhPasteBox">
-        <summary>整段貼上中文翻譯（一行對應一句）</summary>
-        <textarea id="zhBulk" rows="6" placeholder="一行一句，順序和日文相同"></textarea>
-        <button type="button" class="btn" id="zhBulkApply">對應到各句</button>
-        <span class="hint" id="zhMsg">已確認的翻譯不會被覆蓋；貼進來的翻譯標成「自動」。</span>
-        <div id="zhAlign"></div>
-      </details>
-      ${song && parseVideoId(song.youtube_url) ? `
-      <div class="edit-player">
-        <div class="video-box"><div id="yt"></div><div class="video-msg" hidden></div></div>
-        <div class="edit-player-controls">
-          <div><button type="button" class="btn" id="epPlay"><span class="ms">play_arrow</span>播放／暫停</button></div>
-          <label class="check"><input type="checkbox" id="epLoop" checked> 重複播放這一句</label>
-          <label>速度 <select id="epRate">
-            <option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1" selected>1 倍</option>
-          </select></label>
-          <div class="hint" id="epNow">按每句右邊的 ♪ 開始聽那一句。</div>
+
+      <div class="workbar ${song && parseVideoId(song.youtube_url) ? '' : 'no-video'}">
+        ${song && parseVideoId(song.youtube_url) ? `
+        <div class="wb-player">
+          <div class="video-box"><div id="yt"></div><div class="video-msg" hidden></div></div>
+          <div class="wb-player-controls">
+            <button type="button" class="btn small" id="epPlay"><span class="ms">play_arrow</span>播放／暫停</button>
+            <label class="check"><input type="checkbox" id="epLoop" checked> 重複這一句</label>
+            <label>速度 <select id="epRate">
+              <option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1" selected>1 倍</option>
+            </select></label>
+            <div class="hint" id="epNow">按每句右邊的 ♪ 聽那一句。</div>
+          </div>
+        </div>` : ''}
+        <div class="wb-tools">
+          <div class="wb-group">
+            <span class="wb-label">加入歌詞</span>
+            <button type="button" class="btn" data-open="dlgJp"><span class="ms">content_paste</span>貼上日文</button>
+            <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
+          </div>
+          <div class="wb-group">
+            <span class="wb-label">振假名</span>
+            <button type="button" class="btn" id="autoRuby" title="只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。"><span class="ms">auto_fix_high</span>自動標振假名</button>
+          </div>
+          <div class="wb-group">
+            <span class="wb-label">翻譯</span>
+            <button type="button" class="btn" id="openGT" title="開新分頁，把整首日文（每行加編號）帶進 Google 翻譯"><span class="ms">translate</span>① 用 Google 翻譯開啟</button>
+            <button type="button" class="btn" data-open="dlgZh"><span class="ms">content_paste_go</span>② 貼上中文翻譯</button>
+          </div>
+          <div class="wb-group">
+            <span class="wb-label">時間</span>
+            <button type="button" class="btn" data-open="dlgShift"><span class="ms">swap_horiz</span>整體偏移</button>
+          </div>
+          <div class="wb-msg" id="autoMsg">預覽欄的漢字可以直接點來改讀音。</div>
         </div>
-      </div>` : ''}
-      <details class="paste-box">
-        <summary>整段貼上日文（一行一句，會加在最後面）</summary>
-        <textarea id="bulk" rows="6" placeholder="一行一句"></textarea>
-        <button type="button" class="btn" id="bulkAdd">加入</button>
-      </details>
-      <div class="row-tools">
-        <label>整體偏移 <input id="shiftSec" size="6" placeholder="例如 -1.5"> 秒</label>
-        <button type="button" class="btn" id="shiftApply">全部句子的時間加上這個秒數</button>
-        <span class="hint" id="shiftMsg">整首時間都早了或晚了一樣多時用。正數＝往後延，負數＝往前提早。</span>
       </div>
+
       <table class="line-table">
         <thead><tr><th>#</th><th>開始時間</th><th>日文（振假名格式）</th><th>預覽（點漢字改讀音）</th><th>讀音</th><th>中文</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
-      <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
+      <button type="button" class="btn" id="addRowBottom"><span class="ms">add</span>新增一句</button>
     </div>
+
+    <dialog class="modal" id="dlgJp">
+      <div class="modal-head"><h3><span class="ms">content_paste</span>貼上日文歌詞</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <p class="hint">一行一句，會加在最後面。貼進來的句子標成「未標記」，之後可以按「自動標振假名」。</p>
+      <textarea id="bulk" rows="12" placeholder="一行一句"></textarea>
+      <div class="modal-foot"><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="bulkAdd"><span class="ms">add</span>加入</button></div>
+    </dialog>
+
+    <dialog class="modal wide" id="dlgZh">
+      <div class="modal-head"><h3><span class="ms">content_paste_go</span>貼上中文翻譯</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <p class="hint">把 Google 翻譯的結果整段複製貼上。有編號就照編號對應；沒有編號就按行數對應，行數不同時會出現對照表讓你對齊。已確認的翻譯不會被覆蓋，句尾句號會自動拿掉。</p>
+      <textarea id="zhBulk" rows="10" placeholder="例如：&#10;1. 今天是練習的日子&#10;2. 天空好藍"></textarea>
+      <div class="modal-foot"><span class="hint" id="zhMsg"></span><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="zhBulkApply"><span class="ms">done_all</span>對應到各句</button></div>
+      <div id="zhAlign"></div>
+    </dialog>
+
+    <dialog class="modal" id="dlgShift">
+      <div class="modal-head"><h3><span class="ms">swap_horiz</span>整體偏移</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <p class="hint">整首的時間都早了或晚了一樣多時用。正數＝往後延，負數＝往前提早。</p>
+      <label class="shift-row">全部句子的時間加上 <input id="shiftSec" size="6" placeholder="例如 -1.5"> 秒</label>
+      <div class="modal-foot"><span class="hint" id="shiftMsg"></span><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="shiftApply">套用</button></div>
+    </dialog>
+
+    <dialog class="modal" id="dlgHelp">
+      <div class="modal-head"><h3><span class="ms">help</span>振假名寫法</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <ul class="help-list">
+        <li><code>今日{きょう}は</code>：大括號的讀音套用到前面連續的漢字。</li>
+        <li><code>東京|大学{だいがく}</code>：用 <code>|</code> 隔開，只標「大学」。</li>
+        <li><code>[本気]{マジ}</code>：中括號指定要標讀音的範圍（可以包含假名）。</li>
+        <li>也可以直接點「預覽」欄裡的漢字修改讀音，不用自己打括號。</li>
+        <li>時間碼建議用「打點」畫面處理。</li>
+      </ul>
+      <div class="modal-foot"><button type="button" class="btn primary" data-close>知道了</button></div>
+    </dialog>
 
     <div class="save-bar">
       ${song ? `<button type="button" class="btn danger" id="deleteBtn">${versions.length > 1 ? '把這個版本丟到垃圾桶' : '丟到垃圾桶'}</button>` : ''}
@@ -211,13 +246,36 @@ export function renderEdit(root, songId) {
     if (b.dataset.act === 'down' && i < rows.length - 1) [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
     setDirty(); draw();
   });
-  root.querySelector('#addRow').addEventListener('click', () => { rows.push(newRow('')); setDirty(); draw(); });
+  // ---------- 工具列：彈出視窗 ----------
+  const toolMsg = root.querySelector('#autoMsg');
+  const openDlg = (id) => {
+    const d = root.querySelector('#' + id);
+    d.querySelectorAll('.modal-foot .hint').forEach((h) => { h.textContent = ''; }); // 清掉上次的訊息
+    d.showModal();
+    d.querySelector('textarea, input')?.focus();
+  };
+  const closeDlg = (id) => root.querySelector('#' + id)?.close();
+  root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openDlg(b.dataset.open)));
+  root.querySelectorAll('dialog.modal').forEach((d) => {
+    d.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) d.close();
+      else if (e.target === d) d.close(); // 點視窗外面（背景）也關掉
+    });
+  });
+
+  const addEmptyRow = () => {
+    rows.push(newRow('')); setDirty(); draw();
+    tbody.lastElementChild?.querySelector('input.jp')?.focus();
+  };
+  root.querySelector('#addRow').addEventListener('click', addEmptyRow);
+  root.querySelector('#addRowBottom').addEventListener('click', addEmptyRow);
   root.querySelector('#bulkAdd').addEventListener('click', () => {
     const ta = root.querySelector('#bulk');
     const added = ta.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     added.forEach((s) => rows.push(newRow(s, null))); // 貼上的句子還沒標讀音，自動標記會處理
     ta.value = '';
-    if (added.length) { setDirty(); draw(); }
+    closeDlg('dlgJp');
+    if (added.length) { setDirty(); draw(); toolMsg.textContent = `已加入 ${added.length} 句。可以接著按「自動標振假名」。`; }
   });
 
   // ---------- 邊聽邊改：播放某一句，可重複 ----------
@@ -363,14 +421,17 @@ export function renderEdit(root, songId) {
     }
     if (n) setDirty();
     draw();
-    shiftMsg.textContent = `已把 ${n} 句的時間${d > 0 ? '往後延' : '往前提早'} ${Math.abs(d)} 秒。記得按「儲存」。`;
+    toolMsg.textContent = `已把 ${n} 句的時間${d > 0 ? '往後延' : '往前提早'} ${Math.abs(d)} 秒。記得按「儲存」。`;
+    shiftMsg.textContent = '';
+    root.querySelector('#shiftSec').value = '';
+    closeDlg('dlgShift');
   });
 
   // ---------- 翻譯 ----------
   root.querySelector('#openGT').addEventListener('click', () => {
     // 每行加編號：Google 翻譯比較不會把兩行併成一句，貼回來時也能照編號對應
     const text = rows.map((r, i) => `${i + 1}. ${rubyToPlain(r.jp_ruby).trim()}`).join('\n');
-    if (!text.trim()) { root.querySelector('#zhMsg').textContent = '還沒有日文歌詞。'; return; }
+    if (!text.trim()) { toolMsg.textContent = '還沒有日文歌詞。'; return; }
     window.open('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(text), '_blank', 'noopener');
   });
 
@@ -386,7 +447,7 @@ export function renderEdit(root, songId) {
     if (numbered) {
       const missing = numbered.map((t, i) => (t ? null : i + 1)).filter(Boolean);
       applyZh(numbered);
-      if (missing.length) zhMsg.textContent += ` 第 ${missing.join('、')} 句沒有對應到翻譯，請手動補上。`;
+      if (missing.length) toolMsg.textContent += ` 第 ${missing.join('、')} 句沒有對應到翻譯，請手動補上。`;
       return;
     }
     if (pasted.length === rows.length) { applyZh(pasted); return; }
@@ -448,6 +509,8 @@ export function renderEdit(root, songId) {
     if (done) setDirty();
     draw();
     zhMsg.textContent = `已填入 ${done} 句翻譯${kept ? `，${kept} 句已確認的沒有覆蓋` : ''}。記得按「儲存」。`;
+    toolMsg.textContent = zhMsg.textContent;
+    closeDlg('dlgZh');
   }
 
   // ---------- 振假名 ----------
