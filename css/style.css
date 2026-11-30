@@ -216,3 +216,8 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid
 .align-table th { font-size: .85rem; color: var(--muted); font-weight: normal; }
 .align-table tr.extra td { color: var(--muted); text-decoration: line-through; }
 .align-table tr.locked td { opacity: .7; }
+
+/* LRCLIB 搜尋結果 */
+details.card > summary { cursor: pointer; }
+.lrc-table td { vertical-align: top; }
+.lrc-peek { white-space: pre-line; margin-top: 4px; }

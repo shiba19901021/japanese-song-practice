@@ -6,6 +6,7 @@ import { esc, parseTime, formatTime } from '../util.js';
 import { parseRuby, serializeRuby, rubyToPlain } from '../ruby.js';
 import { autoRuby } from '../furigana.js';
 import { runWrite } from '../ui.js';
+import { searchLyrics, parseSynced, parsePlain } from '../lrclib.js';
 
 export function renderEdit(root, songId) {
   const song = songId ? getSong(songId) : null;
@@ -39,6 +40,15 @@ export function renderEdit(root, songId) {
       <p class="hint wide">整場演唱會的影片，用這兩格設定這首歌的範圍。時間可以寫「5:38」或「338」，也可以帶小數。</p>
       ${versions.length > 1 ? `<label>版本名稱<input name="version_label" value="${esc(song.version_label)}" placeholder="例如 原曲、伴奏"></label>` : ''}
     </form>
+
+    <details class="card" id="lrcBox" ${song ? '' : 'open'}>
+      <summary><b>從 LRCLIB 搜尋歌詞</b></summary>
+      <p class="hint">用上面填的曲名和歌手搜尋。LRCLIB 的時間碼是對錄音室版本的：MV 通常只差幾秒，用「整體偏移」調；演唱會現場版大多對不上，建議只匯入文字，再用「打點」。</p>
+      <button type="button" class="btn" id="lrcSearch">搜尋歌詞</button>
+      <label class="check"><input type="checkbox" id="lrcTextOnly"> 只匯入文字（不要時間碼）</label>
+      <span class="hint" id="lrcMsg"></span>
+      <div id="lrcResults"></div>
+    </details>
 
     ${song ? `
     <div class="card">
@@ -89,6 +99,11 @@ export function renderEdit(root, songId) {
         <textarea id="bulk" rows="6" placeholder="一行一句"></textarea>
         <button type="button" class="btn" id="bulkAdd">加入</button>
       </details>
+      <div class="row-tools">
+        <label>整體偏移 <input id="shiftSec" size="6" placeholder="例如 -1.5"> 秒</label>
+        <button type="button" class="btn" id="shiftApply">全部句子的時間加上這個秒數</button>
+        <span class="hint" id="shiftMsg">整首時間都早了或晚了一樣多時用。正數＝往後延，負數＝往前提早。</span>
+      </div>
       <table class="line-table">
         <thead><tr><th>#</th><th>開始時間</th><th>日文（振假名格式）</th><th>預覽（點漢字改讀音）</th><th>讀音</th><th>中文</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
@@ -220,6 +235,101 @@ export function renderEdit(root, songId) {
     const now = root.querySelector('#epNow');
     if (now) now.textContent = i >= 0 ? `正在聽：第 ${i + 1} 句` : '按每句右邊的 ♪ 開始聽那一句。';
   }
+
+  // ---------- LRCLIB 搜尋匯入 ----------
+  let lrclibId = song?.lrclib_id ?? null;
+  let lrcList = [];
+  const lrcMsg = root.querySelector('#lrcMsg');
+  const lrcResults = root.querySelector('#lrcResults');
+  /** 這首歌（影片片段）的長度；不知道就回傳 null */
+  function clipLength() {
+    const f = new FormData(root.querySelector('#songForm'));
+    const cs = parseTime(f.get('clip_start_sec')) || 0;
+    let ce = parseTime(f.get('clip_end_sec'));
+    if ((ce == null || Number.isNaN(ce)) && ytReady) ce = player.getDuration() || null;
+    return ce == null || Number.isNaN(ce) || ce <= cs ? null : ce - cs;
+  }
+  root.querySelector('#lrcSearch').addEventListener('click', async (e) => {
+    const f = new FormData(root.querySelector('#songForm'));
+    const title = String(f.get('title')).trim();
+    const artist = String(f.get('artist')).trim();
+    if (!title) { lrcMsg.textContent = '請先填曲名。'; return; }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    lrcMsg.textContent = '搜尋中…';
+    lrcResults.innerHTML = '';
+    try {
+      lrcList = await searchLyrics(title, artist);
+      const len = clipLength();
+      // 長度最接近的排前面；有時間碼的優先
+      if (len != null) lrcList.sort((a, b) => Math.abs(a.duration - len) - Math.abs(b.duration - len) || !!b.syncedLyrics - !!a.syncedLyrics);
+      lrcMsg.textContent = lrcList.length
+        ? `找到 ${lrcList.length} 個版本。${len == null ? '（影片長度還不知道，填「到幾分幾秒結束」才能比較長度）' : ''}`
+        : '找不到。可以改一下曲名或歌手再搜（例如英文名、拿掉括號），或是用下面的「整段貼上日文」手動貼歌詞。';
+      lrcResults.innerHTML = lrcList.length ? `<table class="align-table lrc-table">
+        <thead><tr><th>曲名／歌手／專輯</th><th>長度</th><th>和影片相差</th><th>時間碼</th><th></th></tr></thead>
+        <tbody>${lrcList.map((x, i) => {
+          const diff = len == null ? null : Math.round(x.duration - len);
+          return `<tr data-i="${i}">
+            <td>${esc(x.trackName)}<div class="hint">${esc(x.artistName)}${x.albumName ? '／' + esc(x.albumName) : ''}</div>
+              <details><summary class="hint">看前幾句</summary><div class="hint lrc-peek">${esc(parsePlain(x.plainLyrics || x.syncedLyrics.replace(/\[[^\]]*\]/g, '')).slice(0, 6).join('\n'))}</div></details></td>
+            <td>${formatTime(x.duration, 0)}</td>
+            <td>${diff == null ? '—' : diff === 0 ? '幾乎一樣' : `${diff > 0 ? '長' : '短'} ${Math.abs(diff)} 秒`}</td>
+            <td>${x.syncedLyrics ? '有' : '<span class="hint">只有文字</span>'}</td>
+            <td><button type="button" class="btn small" data-lrc="${i}">匯入</button></td>
+          </tr>`;
+        }).join('')}</tbody></table>` : '';
+    } catch (err) {
+      lrcMsg.textContent = err.message || String(err);
+    } finally { btn.disabled = false; }
+  });
+  lrcResults.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-lrc]'); if (!b) return;
+    const x = lrcList[Number(b.dataset.lrc)];
+    // 已確認過的內容不能被自動匯入蓋掉
+    if (rows.some((r) => r.reading_status === 'confirmed' || r.zh_status === 'confirmed')) {
+      alert('目前的歌詞裡有已確認的句子（讀音或翻譯），自動匯入不會覆蓋它們。\n要重新匯入，請先刪掉那些句子。');
+      return;
+    }
+    if (rows.length && !confirm(`要用這個版本取代目前的 ${rows.length} 句歌詞嗎？`)) return;
+    const textOnly = root.querySelector('#lrcTextOnly').checked;
+    const cs = parseTime(new FormData(root.querySelector('#songForm')).get('clip_start_sec')) || 0;
+    let imported;
+    if (x.syncedLyrics && !textOnly) {
+      imported = parseSynced(x.syncedLyrics).map((l) => ({ ...newRow(l.text, null), start_sec: Math.round((cs + l.t) * 100) / 100 }));
+    } else {
+      imported = parsePlain(x.plainLyrics || x.syncedLyrics.replace(/\[[^\]]*\]/g, '')).map((s) => newRow(s, null));
+    }
+    if (!imported.length) { lrcMsg.textContent = '這個版本沒有歌詞內容。'; return; }
+    rows.splice(0, rows.length, ...imported);
+    lrclibId = x.id;
+    loopRange = null;
+    setDirty(); draw();
+    lrcResults.innerHTML = '';
+    const timed = imported[0].start_sec != null;
+    lrcMsg.textContent = `已匯入 ${imported.length} 句${timed ? '（含時間碼）' : '（只有文字，請到「打點」畫面打時間）'}。接著自動標振假名…`;
+    root.querySelector('#autoRuby').click();
+    root.querySelector('#rows').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+
+  // ---------- 整體偏移 ----------
+  root.querySelector('#shiftApply').addEventListener('click', () => {
+    const shiftMsg = root.querySelector('#shiftMsg');
+    const d = Number(root.querySelector('#shiftSec').value.trim());
+    if (!d || !Number.isFinite(d)) { shiftMsg.textContent = '請輸入要加減的秒數，例如 1.5 或 -2。'; return; }
+    let n = 0;
+    for (const r of rows) {
+      const t = rowStart(r);
+      if (t == null) continue;
+      r.start_sec = Math.max(0, Math.round((t + d) * 100) / 100);
+      delete r._timeText;
+      if (r.end_sec != null) r.end_sec = Math.max(0, Math.round((r.end_sec + d) * 100) / 100);
+      n++;
+    }
+    if (n) setDirty();
+    draw();
+    shiftMsg.textContent = `已把 ${n} 句的時間${d > 0 ? '往後延' : '往前提早'} ${Math.abs(d)} 秒。記得按「儲存」。`;
+  });
 
   // ---------- 翻譯 ----------
   root.querySelector('#openGT').addEventListener('click', () => {
@@ -387,6 +497,7 @@ export function renderEdit(root, songId) {
     const songData = {
       ...(song || {}), title, artist: String(f.get('artist')).trim() || null,
       youtube_url: url, clip_start_sec: cs, clip_end_sec: ce,
+      lrclib_id: lrclibId,
     };
     if (f.has('version_label')) songData.version_label = String(f.get('version_label')).trim() || null;
     return { errors, songData, lines };
