@@ -1,0 +1,192 @@
+:root {
+  --bg: #f6f5f2;
+  --card: #ffffff;
+  --text: #222;
+  --muted: #6b6b6b;
+  --line: #e2e0da;
+  --accent: #d2553f;
+  --accent-soft: #fbe9e5;
+  --danger: #b3261e;
+  --hl: #fff3c4;
+  font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", "Hiragino Sans", "Yu Gothic", sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1b1d; --card: #252528; --text: #eee; --muted: #a0a0a0; --line: #3a3a3e; --accent-soft: #4a2a24; --hl: #4a4220; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
+body.no-scroll { overflow: hidden; }
+a { color: var(--accent); }
+.top { background: var(--card); border-bottom: 1px solid var(--line); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#nav { display: flex; gap: 14px; align-items: center; font-size: .9rem; }
+#nav .who { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }
+.auth-banner { position: fixed; left: 0; right: 0; top: 0; z-index: 2000; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center;
+  padding: 10px 16px; background: var(--hl); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.auth-banner .err { color: var(--danger); }
+.login { max-width: 520px; margin: 40px auto; text-align: center; }
+.btn.big { font-size: 1.1rem; padding: 8px 22px; }
+.btn:disabled { opacity: .55; cursor: wait; }
+.brand { font-weight: 700; text-decoration: none; color: var(--text); font-size: 1.1rem; }
+main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.page-head h2 { margin: 0; font-size: 1.3rem; }
+.page-head h2 small { color: var(--muted); font-weight: normal; font-size: .9rem; margin-left: 6px; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: .9rem; }
+.hint.error { color: var(--danger); }
+.empty { color: var(--muted); text-align: center; padding: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
+
+.btn { display: inline-block; font: inherit; font-size: .95rem; padding: 5px 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.small { padding: 2px 8px; font-size: .85rem; }
+.btn.danger { color: var(--danger); }
+
+/* 歌曲列表 */
+.song-list { list-style: none; padding: 0; margin: 12px 0; }
+.song-list li { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.song-main { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; text-decoration: none; color: var(--text); min-width: 0; }
+.song-title { font-weight: 600; font-size: 1.05rem; }
+.song-artist, .song-clip { color: var(--muted); font-size: .9rem; }
+
+/* 編輯畫面 */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.form-grid label { display: flex; flex-direction: column; font-size: .9rem; color: var(--muted); }
+.form-grid .wide { grid-column: 1 / -1; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+input.invalid { border-color: var(--danger); background: var(--accent-soft); }
+textarea { width: 100%; }
+.paste-box { margin: 8px 0; }
+.line-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.line-table th, .line-table td { border-bottom: 1px solid var(--line); padding: 4px; text-align: left; vertical-align: middle; }
+.line-table th { font-size: .85rem; color: var(--muted); font-weight: normal; }
+.line-table .num { color: var(--muted); width: 2em; }
+.line-table input.jp, .line-table input.zh { width: 100%; }
+.line-table .preview { font-size: 1rem; min-width: 8em; }
+.row-btns { white-space: nowrap; }
+.save-bar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 10px 0; background: var(--bg); }
+
+/* 播放畫面 */
+.stage { --lyric-scale: 1; margin-top: 12px; }
+/* 一般模式下限制影片高度，讓影片和歌詞在筆電螢幕上能同時看到 */
+.stage:not(.is-fs) { max-width: max(480px, calc((100vh - 300px) * 16 / 9)); margin-inline: auto; }
+.video-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
+.video-box > #yt, .video-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-msg { position: absolute; inset: auto 0 40% 0; text-align: center; color: #fff; background: rgba(0,0,0,.7); padding: 12px; }
+.side { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; z-index: 2; }
+.side.left { left: 10px; }
+.side.right { right: 10px; }
+.side button { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .5); color: #fff; font-size: 1.1rem; cursor: pointer; }
+.side button:hover { background: rgba(0, 0, 0, .75); }
+.side button.active { background: var(--accent); }
+
+.lyric-panel { background: #15151a; color: #fff; border-radius: 10px; margin-top: 8px; padding: 12px 64px; text-align: center; min-height: calc(7.5rem * var(--lyric-scale)); }
+.lyric-panel .zh { font-size: calc(1.1rem * var(--lyric-scale)); color: #ffd9a8; min-height: 1.4em; }
+.lyric-panel .jp { font-size: calc(1.7rem * var(--lyric-scale)); line-height: 2.1; min-height: 2.1em; }
+.lyric-panel rt { font-size: .5em; }
+.lyric-panel .next { margin-top: 6px; opacity: .45; }
+.next-same .lyric-panel .next { opacity: 1; }
+.lyric-panel .next .zh { font-size: calc(.95rem * var(--lyric-scale)); }
+.lyric-panel .next .jp { font-size: calc(1.35rem * var(--lyric-scale)); }
+.next-same .lyric-panel .next .zh { font-size: calc(1.1rem * var(--lyric-scale)); }
+.next-same .lyric-panel .next .jp { font-size: calc(1.7rem * var(--lyric-scale)); }
+
+.hide-zh .zh { display: none !important; }
+.hide-jp .lyric-panel .jp { display: none; }
+.hide-rt rt { display: none; }
+.hide-next .lyric-panel .next { display: none; }
+
+/* 全螢幕：影片填滿，歌詞疊在影片上，留出下方 YouTube 控制列的位置 */
+.stage.is-fs { background: #000; position: relative; }
+.stage.is-fs .video-box { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
+.stage.is-fs .lyric-panel { position: absolute; left: 70px; right: 70px; bottom: 64px; margin: 0; background: none; pointer-events: none; z-index: 1; min-height: 0;
+  text-shadow: 0 0 4px #000, 0 0 10px #000, 0 0 2px #000; }
+.stage.is-fs .lyric-panel .zh { font-size: calc(1.6rem * var(--lyric-scale)); }
+.stage.is-fs .lyric-panel .jp { font-size: calc(2.4rem * var(--lyric-scale)); }
+.stage.is-fs .lyric-panel .next .zh { font-size: calc(1.3rem * var(--lyric-scale)); }
+.stage.is-fs .lyric-panel .next .jp { font-size: calc(1.8rem * var(--lyric-scale)); }
+.next-same .stage.is-fs .lyric-panel .next .zh { font-size: calc(1.6rem * var(--lyric-scale)); }
+.next-same .stage.is-fs .lyric-panel .next .jp { font-size: calc(2.4rem * var(--lyric-scale)); }
+/* 全螢幕字幕底色：像 YouTube 字幕一樣，每行文字後面一塊半透明黑底（透明度改 --sub-bg 即可） */
+.stage.is-fs { --sub-bg: rgba(0, 0, 0, .65); }
+.stage.is-fs .lyric-panel .zh,
+.stage.is-fs .lyric-panel .jp { display: table; margin: 2px auto; padding: 0 .4em; background: var(--sub-bg); border-radius: 4px; min-height: 0; }
+.stage.is-fs .lyric-panel .zh:empty,
+.stage.is-fs .lyric-panel .jp:empty { display: none; }
+.stage.pseudo-fs { position: fixed; inset: 0; z-index: 1000; margin: 0; }
+.stage.is-fs .lyric-panel .empty-line { visibility: hidden; }
+
+.settings-box summary { cursor: pointer; font-weight: 600; }
+.settings-row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 8px; }
+.settings-row label { display: inline-flex; align-items: center; gap: 6px; }
+.settings-row output { min-width: 2em; display: inline-block; }
+
+.lyric-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; position: relative; }
+.lyric-list li { display: flex; gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.lyric-list li:hover { background: var(--bg); }
+.lyric-list li.on { background: var(--hl); }
+.lyric-list li.passed { background: var(--bg); }
+.lyric-list li.untimed { opacity: .55; cursor: default; }
+.lyric-list .t { color: var(--muted); font-size: .85rem; min-width: 4.2em; padding-top: .55em; font-variant-numeric: tabular-nums; }
+.lyric-list .txt { display: flex; flex-direction: column; }
+.lyric-list .jp { font-size: 1.1rem; line-height: 2; }
+.lyric-list .zh { color: var(--muted); font-size: .92rem; }
+.lyric-list rt { font-size: .55em; }
+
+/* 標籤、提示 */
+.tag { display: inline-block; font-size: .78rem; padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: normal; vertical-align: middle; }
+.tags { display: inline-flex; gap: 4px; }
+.notice { background: var(--hl); border-radius: 8px; padding: 8px 12px; }
+.check { display: flex; gap: 6px; align-items: center; }
+.spacer { flex: 1; }
+.save-bar .btn.danger { margin-right: auto; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); font-size: .85rem; text-align: center; }
+
+/* 練習控制列 */
+.practice-bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.practice-bar .ab { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.practice-bar .keys { flex-basis: 100%; }
+.version-switch { display: inline-flex; gap: 0; }
+.version-switch .btn { border-radius: 0; }
+.version-switch .btn:first-child { border-radius: 6px 0 0 6px; }
+.version-switch .btn:last-child { border-radius: 0 6px 6px 0; }
+.lyric-list li.in-ab { box-shadow: inset 3px 0 0 var(--accent); }
+.lyric-list.picking li:not(.untimed):hover { background: var(--accent-soft); }
+
+/* 打點編輯器 */
+.tap-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; align-items: start; }
+.tap-video { position: sticky; top: 8px; }
+.tap-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; }
+.tap-controls .now { font-variant-numeric: tabular-nums; }
+.keys-help div { margin: 2px 0; }
+.tap-list-wrap { max-height: calc(100vh - 150px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.tap-list { list-style: none; margin: 0; padding: 4px; }
+.tap-list li { display: grid; grid-template-columns: 2em auto auto 1fr; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.tap-list li:hover { background: var(--bg); }
+.tap-list li.playing { background: var(--bg); }
+.tap-list li.pointer { background: var(--hl); outline: 2px solid var(--accent); }
+.tap-list li.bad input.t { border-color: var(--danger); background: var(--accent-soft); }
+.tap-list .mark { color: var(--muted); text-align: center; font-size: .85rem; }
+.tap-list li.pointer .mark { color: var(--accent); font-weight: 700; }
+.tap-list .jp { font-size: 1.05rem; line-height: 2; }
+.tap-list rt { font-size: .55em; }
+.tap-list .nudge { white-space: nowrap; }
+@media (max-width: 900px) { .tap-layout { grid-template-columns: 1fr; } .tap-video { position: static; } }
+
+@media (max-width: 700px) {
+  main { padding: 12px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .side button { width: 38px; height: 38px; font-size: .95rem; }
+  .side { gap: 6px; }
+  .lyric-panel { padding: 10px 12px; }
+  .stage.is-fs .lyric-panel { left: 52px; right: 52px; bottom: 56px; }
+  .line-table thead { display: none; }
+  .line-table tr { display: grid; grid-template-columns: 2em 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .line-table td { border: 0; }
+  .line-table td:not(.num) { grid-column: 2; }
+}
