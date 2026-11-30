@@ -36,6 +36,27 @@ export function rubyToHtml(src) {
     .join('');
 }
 
+const HAN_ONLY = /^[\p{Script=Han}々〆ヶ]+$/u;
+const ENDS_HAN = /[\p{Script=Han}々〆ヶ]$/u;
+
+/** parseRuby 的反向：片段陣列 → jp_ruby 文字（再解析會得到同樣的片段） */
+export function serializeRuby(segs) {
+  let out = '';
+  let prevPlainHan = false; // 上一段是「沒標讀音、以漢字結尾」的文字
+  for (const p of segs) {
+    if (!p.text) continue;
+    if (p.reading) {
+      if (HAN_ONLY.test(p.text)) out += (prevPlainHan ? '|' : '') + p.text + '{' + p.reading + '}';
+      else out += '[' + p.text + ']{' + p.reading + '}';
+      prevPlainHan = false;
+    } else {
+      out += p.text;
+      prevPlainHan = ENDS_HAN.test(p.text);
+    }
+  }
+  return out;
+}
+
 /** 去掉振假名標記的純日文 */
 export function rubyToPlain(src) {
   return parseRuby(src).map((p) => p.text).join('');

@@ -190,3 +190,21 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid
   .line-table td { border: 0; }
   .line-table td:not(.num) { grid-column: 2; }
 }
+
+/* 振假名編輯 */
+.row-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.line-table .pick { cursor: pointer; border-radius: 3px; }
+.line-table .pick:hover { background: var(--accent-soft); }
+.line-table .status { white-space: nowrap; }
+.tag.auto { background: #fff3cd; color: #8a6100; }
+.tag.muted { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+@media (prefers-color-scheme: dark) {
+  .tag.auto { background: #4a3b10; color: #ffd76a; }
+}
+
+/* 編輯頁：邊聽邊改 */
+.edit-player { position: sticky; top: 0; z-index: 2; display: flex; gap: 14px; align-items: center; background: var(--card); padding: 8px 0; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.edit-player .video-box { width: 320px; flex: none; }
+.edit-player-controls { display: flex; flex-direction: column; gap: 8px; }
+.line-table tr.listening td { background: var(--hl); }
+@media (max-width: 700px) { .edit-player { position: static; flex-direction: column; align-items: stretch; } .edit-player .video-box { width: 100%; } }

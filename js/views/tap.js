@@ -83,10 +83,12 @@ export function renderTap(root, songId) {
   drawList();
 
   function scrollToPointer() {
-    const li = listEl.children[pointer];
-    if (!li) return;
+    // 讓「要打的這句」排在第 3 列，上面留剛打完的兩句，方便檢查有沒有對準
+    const first = listEl.children[Math.max(0, pointer - 2)];
+    if (!first) return;
     const wrap = listEl.parentElement;
-    wrap.scrollTo({ top: li.offsetTop - wrap.clientHeight / 3, behavior: 'smooth' });
+    const top = wrap.scrollTop + first.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+    wrap.scrollTo({ top, behavior: 'smooth' });
   }
   scrollToPointer();
 
