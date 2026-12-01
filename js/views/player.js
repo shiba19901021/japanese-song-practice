@@ -136,6 +136,7 @@ export function renderPlayer(root, songId) {
     page.classList.toggle('hide-next', !st.showNext);
     page.classList.toggle('next-same', st.nextStyle === 'same');
     stage.style.setProperty('--lyric-scale', st.fontScale);
+    requestAnimationFrame(() => { try { refitAll(); } catch { /* 第一次套用設定時還沒初始化 */ } });
     root.querySelectorAll('[data-out]').forEach((o) => { o.textContent = Number(st[o.dataset.out]).toFixed(1); });
   }
   root.querySelectorAll('[data-set]').forEach((el) => {
@@ -313,10 +314,33 @@ export function renderPlayer(root, songId) {
 
   function fill(el, i) {
     const l = lines[i];
-    el.querySelector('.zh').textContent = l ? (l.zh || '') : '';
-    el.querySelector('.jp').innerHTML = l ? rubyToHtml(l.jp_ruby) : '';
+    el.querySelector('.zh').innerHTML = `<span class="fit">${l ? esc(l.zh || '') : ''}</span>`;
+    el.querySelector('.jp').innerHTML = `<span class="fit">${l ? rubyToHtml(l.jp_ruby) : ''}</span>`;
     el.classList.toggle('empty-line', !l);
+    fitSlot(el);
   }
+
+  /** 每行的高度固定（中文 1 行、歌詞 2 行），太長的句子把字縮小塞進去，畫面才不會跳 */
+  function fitSlot(el) {
+    el.querySelectorAll('.zh, .jp').forEach((box) => {
+      const inner = box.firstElementChild;
+      if (!inner) return;
+      inner.style.fontSize = '';
+      if (!box.clientHeight) return; // 被隱藏（例如關掉中文）
+      let k = 1;
+      while (inner.offsetHeight > box.clientHeight + 1 && k > 0.55) {
+        k -= 0.05;
+        inner.style.fontSize = k + 'em';
+      }
+    });
+  }
+  const refitAll = () => slotEls.forEach(fitSlot);
+  let lastPanelW = 0;
+  const panelObs = new ResizeObserver((ents) => {
+    const w = Math.round(ents[0].contentRect.width);
+    if (w !== lastPanelW) { lastPanelW = w; refitAll(); }
+  });
+  panelObs.observe(stage.querySelector('.lyric-panel'));
 
   function highlightList(i, active) {
     if (!listEl) return;
@@ -487,6 +511,7 @@ export function renderPlayer(root, songId) {
     destroyed = true;
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
+    panelObs.disconnect();
     document.removeEventListener('fullscreenchange', syncFs);
     document.removeEventListener('webkitfullscreenchange', syncFs);
     document.body.classList.remove('no-scroll');

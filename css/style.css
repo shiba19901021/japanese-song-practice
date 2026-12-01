@@ -605,3 +605,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 6p
 /* 歌手篩選：下拉選單 */
 .artist-select { font: inherit; font-size: .84rem; font-weight: 600; padding: 4px 28px 4px 12px; border-radius: 999px; max-width: 240px; width: auto; }
 .artist-select.on { border-color: var(--accent); color: var(--accent); }
+
+/* 播放畫面歌詞：每行固定高度（中文 1 行、日文 2 行），太長的句子自動縮小字 */
+.lyric-panel .slot .zh, .lyric-panel .slot .jp { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.lyric-panel .slot .zh { height: 1.4lh; min-height: 0; }
+.lyric-panel .slot .jp { height: 2lh; min-height: 0; }
+.lyric-panel .slot .fit { display: block; width: 100%; }
