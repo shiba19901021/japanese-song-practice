@@ -8,6 +8,8 @@
 //   #/playlist/<id> 編輯一個播放清單
 //   #/trash       垃圾桶
 //   #/settings    設定
+//   #/help        使用說明
+//   #/changelog   更新紀錄
 
 import { renderList } from './views/list.js';
 import { renderEdit } from './views/edit.js';
@@ -16,6 +18,7 @@ import { renderPlayer } from './views/player.js';
 import { renderSettings, renderLogin } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
 import { renderPlaylists, renderPlaylist } from './views/playlists.js';
+import { renderHelp, renderChangelog } from './views/info.js';
 import { getClientId, hasValidToken, currentEmail, preloadGis } from './auth.js';
 import { getSpreadsheetId } from './sheets.js';
 import { loadAll, isLoaded } from './store.js';
@@ -33,6 +36,8 @@ try { localStorage.removeItem('jsp.localdb.v1'); } catch { /* 忽略 */ }
 
 function drawNav() {
   nav.innerHTML = `${hasValidToken() && currentEmail() ? `<span class="who"><span class="ms">alternate_email</span>${esc(currentEmail())}</span>` : ''}`
+    + '<a class="icon" href="#/help" title="使用說明" aria-label="使用說明"><span class="ms">help</span></a>'
+    + '<a class="icon" href="#/changelog" title="更新紀錄" aria-label="更新紀錄"><span class="ms">history</span></a>'
     + `${isLoaded() ? '<a class="icon" href="#/trash" title="垃圾桶" aria-label="垃圾桶"><span class="ms">delete</span></a>' : ''}`
     + '<a class="icon" href="#/settings" title="設定" aria-label="設定"><span class="ms">settings</span></a>';
 }
@@ -72,6 +77,8 @@ async function route() {
   const [, view, id] = (location.hash.slice(1) || '/').split('/');
   window.scrollTo(0, 0);
   if (view === 'settings') { renderSettings(app, { onDone: restart }); return; }
+  if (view === 'help') { renderHelp(app); return; }
+  if (view === 'changelog') { renderChangelog(app); return; }
   if (!(await ensureReady())) { drawNav(); return; }
   drawNav();
   const sid = decodeURIComponent(id || '');

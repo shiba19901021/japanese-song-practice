@@ -568,3 +568,36 @@ dialog.modal textarea { margin: 8px 0; resize: vertical; }
 .howto-steps ul { margin: 6px 0; }
 @media (max-width: 700px) { .choice-cards { grid-template-columns: 1fr; } }
 .edit-top .choice-cards { grid-template-columns: 1fr; } .choice-card .btn { white-space: normal; text-align: left; } .edit-top > .card { min-width: 0; }
+
+/* 編輯頁上方：左欄＝歌曲資料＋LRCLIB，右欄＝版本 */
+.edit-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.edit-left > .card { margin: 0; }
+.edit-top { margin-top: 16px; }
+.edit-top > .card { margin-top: 0; }
+#lrcBox .row-tools { margin-bottom: 0; }
+
+/* LRCLIB 改成彈出視窗 */
+#dlgLrc #lrcResults { max-height: 60vh; overflow: auto; }
+#dlgLrc #lrcMsg:empty { display: none; }
+
+/* 編輯頁上方兩張卡片一樣高；伴奏版直接展開 */
+.edit-top { align-items: stretch; }
+.edit-top > .card { margin: 0; }
+#songForm { align-content: start; }
+.ktv-panel { margin-top: 14px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.ktv-panel h4 { display: flex; align-items: center; gap: 8px; }
+.ktv-panel h4 .ms { color: var(--accent); }
+
+/* 使用說明、更新紀錄 */
+.info-page { max-width: 860px; margin: 0 auto; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.help-toc .chip { text-decoration: none; color: inherit; }
+.help-toc .chip .ms { font-size: 1.05em; }
+.help-sec, .log-entry { scroll-margin-top: 80px; }
+.help-sec h3, .log-entry h3 { display: flex; align-items: center; gap: 8px; margin-top: 0; }
+.help-sec h3 .ms, .log-entry h3 .ms { color: var(--accent); }
+.help-sec ol, .help-sec ul, .log-entry ul { padding-left: 1.4em; margin: 6px 0; }
+.help-sec li, .log-entry li { margin: 6px 0; line-height: 1.7; }
+.help-sec ul ul { margin: 4px 0; }
+.help-sec code { background: var(--surface); padding: 1px 6px; border-radius: 6px; }
+kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); font: inherit; font-size: .85em; }

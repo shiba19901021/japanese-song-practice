@@ -53,11 +53,9 @@ export function renderEdit(root, songId) {
       ${others.length ? `
         <p>這首歌還有：${others.map((o) => `<a href="#/edit/${esc(o.song_id)}">${esc(o.version_label || '未命名版本')}</a>`).join('、')}</p>
         <p class="hint">各版本的歌詞、讀音、翻譯和時間都各自獨立，改這一版不會影響其他版本。</p>
-      ` : '<p class="hint">只有一個版本。需要伴奏（KTV）版時，按下面的按鈕。</p>'}
-      <button type="button" class="btn" id="copyVersion"><span class="ms">graphic_eq</span>製作伴奏（KTV）版</button>
-      <span class="hint" id="versionMsg"></span>
-      <div class="ktv-panel" id="ktvPanel" hidden>
-        <h4>加入伴奏（KTV）版</h4>
+      ` : '<p class="hint">只有一個版本。需要伴奏（KTV）版時，在下面加入。</p>'}
+      <div class="ktv-panel" id="ktvPanel">
+        <h4><span class="ms">graphic_eq</span>製作伴奏（KTV）版</h4>
         <label>伴奏影片的 YouTube 網址 <input id="ktvUrl" placeholder="https://youtu.be/…"></label>
         <p class="hint">這支伴奏影片是哪一種？</p>
         <div class="choice-cards">
@@ -76,21 +74,12 @@ export function renderEdit(root, songId) {
         <p class="hint">歌詞、讀音和翻譯會複製一份過去當起點，之後兩個版本各改各的。</p>
         <div class="row-tools">
           <button type="button" class="btn primary" id="ktvCreate">建立伴奏版</button>
-          <button type="button" class="btn" id="ktvCancel">取消</button>
           <span class="hint" id="ktvMsg"></span>
         </div>
       </div>
     </div>` : ''}
     </div>
 
-    <details class="card" id="lrcBox" ${song ? '' : 'open'}>
-      <summary><span class="ms">cloud_download</span> 從 LRCLIB 搜尋與匯入歌詞</summary>
-      <p class="hint">用上面填的曲名和歌手搜尋。LRCLIB 的時間碼是對錄音室版本的：MV 通常只差幾秒，用「整體偏移」調；演唱會現場版大多對不上，建議只匯入文字，再用「打點」。</p>
-      <button type="button" class="btn" id="lrcSearch"><span class="ms">search</span>搜尋歌詞</button>
-      <label class="check"><input type="checkbox" id="lrcTextOnly"> 只匯入文字（不要時間碼）</label>
-      <span class="hint" id="lrcMsg"></span>
-      <div id="lrcResults"></div>
-    </details>
 
     <div class="card lyrics-card ${langOf(song) === 'ja' ? '' : 'no-ruby'} ${langOf(song) === 'zh' ? 'no-tr' : ''}">
       <div class="lyrics-head">
@@ -116,6 +105,7 @@ export function renderEdit(root, songId) {
             <span class="wb-label">加入歌詞</span>
             <div class="wb-btns">
               <button type="button" class="btn" data-open="dlgJp"><span class="ms">content_paste</span>貼上歌詞</button>
+              <button type="button" class="btn" data-open="dlgLrc"><span class="ms">cloud_download</span>從 LRCLIB 匯入</button>
               <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
             </div>
           </div>
@@ -155,6 +145,17 @@ export function renderEdit(root, songId) {
       <button type="button" class="btn" id="addRowBottom"><span class="ms">add</span>新增一句</button>
     </div>
 
+    <dialog class="modal wide" id="dlgLrc">
+      <div class="modal-head"><h3><span class="ms">cloud_download</span>從 LRCLIB 搜尋與匯入歌詞</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <p class="hint">用「歌曲基本資訊」裡的曲名和歌手搜尋。LRCLIB 的時間碼是對錄音室版本的：MV 通常只差幾秒，用「整體偏移」調；演唱會現場版大多對不上，建議只匯入文字，再用「打點」。</p>
+      <div class="row-tools">
+        <button type="button" class="btn primary" id="lrcSearch"><span class="ms">search</span>搜尋歌詞</button>
+        <label class="check"><input type="checkbox" id="lrcTextOnly"> 只匯入文字（不要時間碼）</label>
+      </div>
+      <p class="hint" id="lrcMsg"></p>
+      <div id="lrcResults"></div>
+    </dialog>
+
     <dialog class="modal" id="dlgJp">
       <div class="modal-head"><h3><span class="ms">content_paste</span>貼上歌詞</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
       <p class="hint">一行一句，會加在最後面。日文歌貼進來的句子標成「未標記」，之後可以按「自動標振假名」。</p>
@@ -174,17 +175,23 @@ export function renderEdit(root, songId) {
     <dialog class="modal wide" id="dlgKtvHelp">
       <div class="modal-head"><h3><span class="ms">school</span>自己做伴奏（KTV）影片</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
       <ol class="howto-steps">
-        <li><b>下載原曲的聲音</b>：到 <a href="https://am4a.cc/" target="_blank" rel="noopener noreferrer">am4a.cc</a> 貼上原曲的 YouTube 網址，下載 MP3 或 M4A。
+        <li><b>下載原曲</b>：貼上原曲的 YouTube 網址下載。三個網站差在下載的格式：
+          <ul>
+            <li><a href="https://amp4.cc/" target="_blank" rel="noopener noreferrer">amp4.cc</a>：MP4（有畫面的原影片）</li>
+            <li><a href="https://amp3.cc/" target="_blank" rel="noopener noreferrer">amp3.cc</a>：MP3（只有聲音）</li>
+            <li><a href="https://am4a.cc/" target="_blank" rel="noopener noreferrer">am4a.cc</a>：M4A（只有聲音）</li>
+          </ul>
+          去人聲的網站只收 MP3 或 M4A，所以<b>想要原影片的畫面，就 MP4 和 MP3 都下載</b>：MP3 拿去去人聲，MP4 用來當畫面。只要聲音配一張圖片的話，下載 MP3 就好。
           <span class="hint">要下載<b>整段</b>原影片，不要剪，伴奏的時間才會和原曲一樣。這類下載網站廣告多，只按真正的下載按鈕，不要安裝它推薦的任何程式。</span></li>
-        <li><b>去人聲</b>：把檔案上傳到 <a href="https://myedit.online/tw/audio-editor/vocal-remover/edit" target="_blank" rel="noopener noreferrer">MyEdit 去人聲</a>（每天可以免費用一次），下載去掉人聲的 MP3。</li>
+        <li><b>去人聲</b>：把 MP3（或 M4A）上傳到 <a href="https://myedit.online/tw/audio-editor/vocal-remover/edit" target="_blank" rel="noopener noreferrer">MyEdit 去人聲</a>（每天可以免費用一次），下載去掉人聲的 MP3。</li>
         <li><b>打開 Clipchamp</b>：Windows 11 內建，在「開始」選單搜尋「Clipchamp」；Mac 或其他電腦用瀏覽器開 <a href="https://app.clipchamp.com/" target="_blank" rel="noopener noreferrer">app.clipchamp.com</a>。第一次要登入 Microsoft 帳號。</li>
         <li><b>做成影片</b>：按「建立新影片」，把去人聲的 MP3 和一個畫面拖進去。畫面二選一：
           <ul>
-            <li><b>原影片檔（推薦）</b>：放到時間軸上，在原影片上按右鍵把它的聲音刪掉（或把音量調到 0），再把 MP3 放到下面，兩個都從 0 秒開始。畫面和伴奏會完全對齊。</li>
+            <li><b>原影片的 MP4（推薦）</b>：把第 1 步下載的 MP4 放到時間軸上，在它上面按右鍵把原本的聲音刪掉（或把音量調到 0），再把去人聲的 MP3 放到下面，兩個都從 0 秒開始。畫面和伴奏會完全對齊。</li>
             <li><b>一張圖片</b>（例如專輯封面）：放到時間軸上，把圖片右邊拉長到和 MP3 一樣長。</li>
           </ul></li>
         <li><b>匯出</b>：先播放幾段確認聲音和畫面對得上，再按右上角「匯出」，選 720p。</li>
-        <li><b>上傳到 YouTube</b>：<a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> →「建立」→「上傳影片」。隱私設定選「公開」或「不公開」，不要選「私人」（私人影片沒辦法放進網站）。</li>
+        <li><b>上傳到 YouTube</b>：<a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> →「建立」→「上傳影片」。隱私設定<b>建議選「不公開」</b>：只有拿到網址的人看得到，不會被搜尋到，比較不會被有心人士檢舉。不要選「私人」（私人影片沒辦法放進網站）。</li>
         <li><b>回到這裡</b>：把 YouTube 網址貼到「伴奏影片的 YouTube 網址」，選「<b>用原曲影片去人聲做的</b>」，按「建立伴奏版」。</li>
       </ol>
       <p class="hint">上傳後如果 YouTube 顯示版權聲明、或影片不能嵌入，網站就播不了，只能換別的影片。</p>
@@ -389,7 +396,7 @@ export function renderEdit(root, songId) {
       if (len != null) lrcList.sort((a, b) => Math.abs(a.duration - len) - Math.abs(b.duration - len) || !!b.syncedLyrics - !!a.syncedLyrics);
       lrcMsg.textContent = lrcList.length
         ? `找到 ${lrcList.length} 個版本。${len == null ? '（影片長度還不知道，填「到幾分幾秒結束」才能比較長度）' : ''}`
-        : '找不到。可以改一下曲名或歌手再搜（例如英文名、拿掉括號），或是用下面的「整段貼上日文」手動貼歌詞。';
+        : '找不到。可以改一下曲名或歌手再搜（例如英文名、拿掉括號），或是關掉這個視窗，改用「貼上歌詞」手動貼。';
       lrcResults.innerHTML = lrcList.length ? `<table class="align-table lrc-table">
         <thead><tr><th>曲名／歌手／專輯</th><th>長度</th><th>和影片相差</th><th>時間碼</th><th></th></tr></thead>
         <tbody>${lrcList.map((x, i) => {
@@ -430,9 +437,11 @@ export function renderEdit(root, songId) {
     loopRange = null;
     setDirty(); draw();
     lrcResults.innerHTML = '';
+    lrcMsg.textContent = '';
+    closeDlg('dlgLrc');
     const timed = imported[0].start_sec != null;
     const ja = currentLang() === 'ja';
-    lrcMsg.textContent = `已匯入 ${imported.length} 句${timed ? '（含時間碼）' : '（只有文字，請到「打點」畫面打時間）'}。${ja ? '接著自動標振假名…' : ''}`;
+    toolMsg.textContent = `已匯入 ${imported.length} 句${timed ? '（含時間碼）' : '（只有文字，請到「打點」畫面打時間）'}。${ja ? '接著自動標振假名…' : ''}`;
     if (ja) root.querySelector('#autoRuby').click();
     root.querySelector('#rows').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
@@ -666,12 +675,6 @@ export function renderEdit(root, songId) {
   });
 
   // ---------- 版本 ----------
-  const ktvPanel = root.querySelector('#ktvPanel');
-  root.querySelector('#copyVersion')?.addEventListener('click', () => {
-    ktvPanel.hidden = false;
-    root.querySelector('#ktvUrl').focus();
-  });
-  root.querySelector('#ktvCancel')?.addEventListener('click', () => { ktvPanel.hidden = true; });
   root.querySelector('#ktvCreate')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const kmsg = root.querySelector('#ktvMsg');
