@@ -96,6 +96,77 @@ export async function setFavorite(songIds, on) {
   db = await readAll();
 }
 
+// ---------- 播放清單（自己的＋大家共用的） ----------
+const isMine = (row) => String(row.owner || '').toLowerCase() === (currentEmail() || '').toLowerCase();
+const idsOf = (text) => String(text || '').split(',').map((x) => x.trim()).filter(Boolean);
+/** 同一首歌（group）的主要版本編號；找不到（歌被刪了）回傳 null */
+export function mainIdOf(songId) {
+  const g = listSongGroups().find(({ versions }) => versions.some((v) => v.song_id === songId));
+  return g ? g.main.song_id : null;
+}
+/** 從這首歌的各版本中，挑和 label 一樣的版本（例如「伴奏」）；沒有就用主要版本 */
+export function versionFor(mainId, label) {
+  const g = listSongGroups().find(({ main }) => main.song_id === mainId);
+  if (!g) return null;
+  return (label && g.versions.find((v) => v.version_label === label)) || g.main;
+}
+const isShared = (row) => String(row.shared || '') === '1';
+/** 看得到的清單：自己的＋大家共用的。mine：是不是自己建立的 */
+export function listPlaylists() {
+  return (db?.playlists || []).filter((p) => isMine(p) || isShared(p))
+    .map((p) => ({ ...strip(p), mine: isMine(p), shared: isShared(p), ids: idsOf(p.song_ids).map((id) => mainIdOf(id) || id).filter((id) => mainIdOf(id)) }))
+    .sort((a, b) => (b.mine - a.mine) || String(a.name).localeCompare(String(b.name), 'zh-Hant'));
+}
+export function getPlaylist(id) { return listPlaylists().find((p) => p.playlist_id === id) || null; }
+
+function plRow(base, patch) {
+  return { ...strip(base), ...patch, updated_at: new Date().toISOString(), updated_by: currentEmail() };
+}
+async function writePlaylist(fresh, row) {
+  const old = fresh.playlists.filter((p) => p.playlist_id === row.playlist_id);
+  await editRows(fresh, 'playlists', { append: [row], deleteRows: old.map((p) => p._row) });
+  db = await readAll();
+  return getPlaylist(row.playlist_id);
+}
+/**
+ * 新增或整個更新一個清單：{ playlist_id?, name, ids, shared? }。
+ * expect：開啟時的 updated_at；共用清單被別人改過時會問要不要覆蓋（force=true 直接覆蓋）。
+ * 只有建立的人可以改「共用」。
+ */
+export async function savePlaylist(pl, { expect, force = false } = {}) {
+  const me = currentEmail();
+  if (!me) throw new Error('拿不到登入的帳號，請重新登入。');
+  const fresh = await readAll();
+  const cur = pl.playlist_id ? fresh.playlists.find((p) => p.playlist_id === pl.playlist_id) : null;
+  if (cur && !force && expect !== undefined && (cur.updated_at ?? null) !== (expect ?? null)) {
+    throw new ConflictError({ title: cur.name, updated_at: cur.updated_at, updated_by: cur.updated_by });
+  }
+  const canShare = !cur || isMine(cur);
+  const row = plRow(cur || { playlist_id: uid('p'), owner: me }, {
+    name: String(pl.name || '').trim() || '未命名清單',
+    song_ids: [...new Set(pl.ids)].join(','),
+    shared: canShare ? (pl.shared ? '1' : null) : cur.shared,
+  });
+  return writePlaylist(fresh, row);
+}
+/** 把一首歌加進／拿出清單：用最新的資料改，不會蓋掉別人剛加的歌 */
+export async function setInPlaylist(playlistId, songId, on) {
+  const fresh = await readAll();
+  const cur = fresh.playlists.find((p) => p.playlist_id === playlistId);
+  if (!cur) throw new Error('找不到這個清單，可能已經被刪除了。');
+  const ids = idsOf(cur.song_ids).filter((x) => x !== songId);
+  if (on) ids.push(songId);
+  return writePlaylist(fresh, plRow(cur, { song_ids: ids.join(',') }));
+}
+/** 只有建立的人可以刪除 */
+export async function deletePlaylist(id) {
+  const fresh = await readAll();
+  const old = fresh.playlists.filter((p) => p.playlist_id === id && isMine(p));
+  if (!old.length) throw new Error('只有建立這個清單的人可以刪除。');
+  await editRows(fresh, 'playlists', { deleteRows: old.map((p) => p._row) });
+  db = await readAll();
+}
+
 /** 記下這些歌目前的 updated_at，存檔時用來偵測衝突 */
 export function snapshot(songIds) {
   return Object.fromEntries(songIds.map((id) => [id, getSong(id)?.updated_at ?? null]));
@@ -132,37 +203,16 @@ async function commit(expect, force, build) {
   return changes;
 }
 
-const TEXT_FIELDS = ['jp_ruby', 'reading_status', 'zh', 'zh_status', 'note'];
-
-/** 依「編輯前的 line_no」把文字同步到另一版本，時間碼跟著句子走 */
-function syncedLines(srcLines, origNos, oldLines) {
-  return srcLines.map((l, idx) => {
-    const no = origNos ? origNos[idx] : idx + 1;
-    const old = no != null ? oldLines[no - 1] : null;
-    const text = Object.fromEntries(TEXT_FIELDS.map((f) => [f, l[f] ?? null]));
-    return { ...text, start_sec: old ? old.start_sec : null, end_sec: old ? old.end_sec : null };
-  });
-}
 const linesOf = (fresh, id) => fresh.lines.filter((l) => l.song_id === id).sort((a, b) => a.line_no - b.line_no);
 
 /**
  * 存一首歌和它的所有句子。
- * opts.origNos：每一句編輯前的 line_no（新句子為 null）。有給、且群組同步開啟時，同步到其他版本。
+ * 各版本（原曲、伴奏）完全獨立：改這一版不會動到其他版本。
  */
-export async function saveSong(song, lines, { expect = {}, force = false, origNos } = {}) {
+export async function saveSong(song, lines, { expect = {}, force = false } = {}) {
   const s = { ...blankSong(), ...song };
-  if (!s.song_id) s.song_id = uid('s');
-  await commit(expect, force, (fresh) => {
-    const upsertSongs = [s];
-    const linesBySong = { [s.song_id]: lines };
-    if (s.group_id && s.sync_text !== 'off' && origNos !== undefined) {
-      fresh.songs.filter((o) => o.group_id === s.group_id && o.song_id !== s.song_id && !o.deleted_at).forEach((o) => {
-        linesBySong[o.song_id] = syncedLines(lines, origNos, linesOf(fresh, o.song_id));
-        upsertSongs.push(o);
-      });
-    }
-    return { upsertSongs, linesBySong };
-  });
+  if (!s.song_id) { s.song_id = uid('s'); s.created_by = currentEmail(); } // 記下是誰新增的
+  await commit(expect, force, () => ({ upsertSongs: [s], linesBySong: { [s.song_id]: lines } }));
   return getSong(s.song_id);
 }
 
@@ -206,33 +256,26 @@ export async function purgeSong(songId, { expect = {}, force = false } = {}) {
   });
 }
 
-/** 把一首歌複製成新版本（例如伴奏），回傳新歌 */
-export async function copyAsVersion(songId, label = '伴奏', { expect = {}, force = false, youtubeUrl = null } = {}) {
+/**
+ * 把一首歌複製成新版本（例如伴奏），回傳新歌。複製之後兩個版本各自獨立。
+ *   sameTimeline=true：伴奏影片是用原曲影片去人聲做的，開始／結束時間和時間碼原樣複製。
+ *   sameTimeline=false：另一支長度不同的影片。開始／結束時間清空（整支影片），
+ *     時間碼換算成「從這首歌開頭算起」，之後用整體偏移或打點對準。
+ */
+export async function copyAsVersion(songId, label = '伴奏', { expect = {}, force = false, youtubeUrl = null, sameTimeline = true } = {}) {
   const newId = uid('s');
   await commit(expect, force, (fresh) => {
     const src = { ...fresh.songs.find((x) => x.song_id === songId) };
-    if (!src.group_id) { src.group_id = uid('g'); src.version_label = src.version_label || '原曲'; src.sync_text = 'on'; }
-    const copy = { ...src, song_id: newId, version_label: label, youtube_url: youtubeUrl };
-    return { upsertSongs: [src, copy], linesBySong: { [newId]: linesOf(fresh, songId).map(strip) } };
+    if (!src.group_id) { src.group_id = uid('g'); src.version_label = src.version_label || '原曲'; }
+    const copy = { ...src, song_id: newId, version_label: label, youtube_url: youtubeUrl, sync_text: null, created_by: currentEmail() };
+    let lines = linesOf(fresh, songId).map(strip);
+    if (!sameTimeline) {
+      const base = Number(src.clip_start_sec) || 0;
+      const rel = (t) => (t == null ? null : Math.max(0, Math.round((t - base) * 100) / 100));
+      copy.clip_start_sec = null; copy.clip_end_sec = null;
+      lines = lines.map((l) => ({ ...l, start_sec: rel(l.start_sec), end_sec: rel(l.end_sec) }));
+    }
+    return { upsertSongs: [src, copy], linesBySong: { [newId]: lines } };
   });
   return getSong(newId);
-}
-
-/** 設定整個群組的 sync_text（on／off） */
-export async function setGroupSync(groupId, on) {
-  await commit({}, true, (fresh) => ({
-    upsertSongs: fresh.songs.filter((s) => s.group_id === groupId).map((s) => ({ ...s, sync_text: on ? 'on' : 'off' })),
-  }));
-}
-
-/** 以這一版的文字覆蓋同群組的其他版本（時間碼不動，依句子順序對應） */
-export async function overwriteOthers(songId, { expect = {}, force = false } = {}) {
-  await commit(expect, force, (fresh) => {
-    const src = fresh.songs.find((x) => x.song_id === songId);
-    const srcLines = linesOf(fresh, songId);
-    const others = fresh.songs.filter((o) => o.group_id === src.group_id && o.song_id !== songId && !o.deleted_at);
-    const linesBySong = {};
-    others.forEach((o) => { linesBySong[o.song_id] = syncedLines(srcLines, null, linesOf(fresh, o.song_id)); });
-    return { upsertSongs: others, linesBySong };
-  });
 }

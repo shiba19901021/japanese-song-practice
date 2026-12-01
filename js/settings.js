@@ -10,7 +10,8 @@ export const DEFAULTS = {
   nextStyle: 'dim',    // 下一句樣式：dim（淡一點）／same（同樣清楚）
   leadSec: 0.3,        // 提前顯示秒數（0～1.0）
   fontScale: 1,        // 歌詞字體大小倍率
-  endAction: 'stop',   // 播到結束時間：stop（停止）／restart（回到開頭繼續）
+  endAction: 'next',   // 播完一首（沒有播放清單時）：next（隨機下一首）／stop（停止）／restart（從頭再播）
+  endActionV: 2,       // 設定版本：舊設定的「停止」改成新的預設「隨機下一首」，只做一次
 };
 
 let cache = null;
@@ -20,6 +21,7 @@ export function getSettings() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 用預設值 */ }
     cache = { ...DEFAULTS, ...saved };
+    if (saved.endActionV !== 2) { cache.endAction = 'next'; cache.endActionV = 2; }
   }
   return cache;
 }

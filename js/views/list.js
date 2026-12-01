@@ -3,10 +3,12 @@
 //   搜尋：曲名、歌手、標籤
 //   篩選：全部、我的最愛、某位歌手、某個標籤（一次一個）
 
-import { listSongGroups, saveSong, loadAll, sheetTitle, getLines, splitTags, isFavorite, setFavorite } from '../store.js';
+import { listSongGroups, loadAll, sheetTitle, getLines, splitTags, isFavorite, setFavorite, listPlaylists, savePlaylist, setInPlaylist } from '../store.js';
+import { langOf, langName, LANGS } from '../fields.js';
 import { runWrite } from '../ui.js';
 import { parseVideoId } from '../youtube.js';
-import { esc, formatTime } from '../util.js';
+import { esc, formatTime, who } from '../util.js';
+import { currentEmail } from '../auth.js';
 
 const VIEW_KEY = 'jsp.listView';
 // 搜尋字和篩選在這次瀏覽中保留（從播放畫面回來還在）
@@ -29,14 +31,18 @@ function collect() {
       fav: isFavorite(ids),
       thumb: parseVideoId(s.youtube_url),
       artist: String(s.artist || '').trim(),
+      lang: langOf(s),
+      creator: String(s.created_by || '').trim().toLowerCase(),
     };
   });
 }
 
 function matches(g) {
   if (filter.type === 'fav' && !g.fav) return false;
+  if (filter.type === 'mine' && g.creator !== (currentEmail() || '').toLowerCase()) return false;
   if (filter.type === 'artist' && g.artist !== filter.value) return false;
   if (filter.type === 'tag' && !g.tags.includes(filter.value)) return false;
+  if (filter.type === 'lang' && g.lang !== filter.value) return false;
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [g.s.title, g.artist, ...g.tags].some((x) => String(x || '').toLowerCase().includes(q));
@@ -55,7 +61,10 @@ function timedTag(g) {
   return '<span class="tag muted"><span class="ms">schedule</span>未打點</span>';
 }
 function versionTags(g) {
-  return g.versions.length > 1 ? g.versions.map((v, i) => `<span class="tag ${i ? 'lav' : ''}">${esc(v.version_label || '未命名版本')}</span>`).join('') : '';
+  return (g.lang !== 'ja' ? `<span class="tag lav">${langName(g.lang)}</span>` : '') + (g.versions.length > 1 ? g.versions.map((v, i) => `<span class="tag ${i ? 'lav' : ''}">${esc(v.version_label || '未命名版本')}</span>`).join('') : '');
+}
+function plBtn(g) {
+  return `<button class="pl-add" data-pl="${esc(g.s.song_id)}" title="加入播放清單"><span class="ms">playlist_add</span></button>`;
 }
 function favBtn(g) {
   return `<button class="fav ${g.fav ? 'on' : ''}" data-fav="${esc(g.ids.join(' '))}" title="${g.fav ? '從我的最愛移除' : '加入我的最愛'}" aria-pressed="${g.fav}"><span class="ms">favorite</span></button>`;
@@ -75,10 +84,11 @@ function gridHtml(list) {
         ${g.thumb ? `<img src="https://i.ytimg.com/vi/${esc(g.thumb)}/mqdefault.jpg" alt="" loading="lazy">` : '<span class="ms">music_note</span>'}
         <span class="play"><span class="ms">play_arrow</span></span>
       </a>
-      ${favBtn(g)}
+      <div class="tile-btns">${plBtn(g)}${favBtn(g)}</div>
       <div class="tile-body">
         <a class="song-title" href="#/play/${esc(g.s.song_id)}">${esc(g.s.title || '（未命名）')}</a>
         <div class="song-artist">${esc(g.artist)}</div>
+        ${g.creator ? `<div class="creator"><span class="ms">person</span>${esc(who(g.creator))}</div>` : ''}
         <div class="tags">${versionTags(g)}${timedTag(g)}${g.tags.map((t) => `<span class="tag muted">${esc(t)}</span>`).join('')}</div>
         <div class="tile-actions">${editLinks(g, true)}</div>
       </div>
@@ -91,12 +101,13 @@ function rowsHtml(list) {
       ${favBtn(g)}
       <a class="song-main" href="#/play/${esc(g.s.song_id)}">
         <span class="song-title">${esc(g.s.title || '（未命名）')}</span>
-        <span class="song-artist">${esc(g.artist)}</span>
+        <span class="song-artist">${esc(g.artist)}${g.creator ? ` · ${esc(who(g.creator))} 新增` : ''}</span>
       </a>
       <span class="tags">${versionTags(g)}${timedTag(g)}${g.tags.map((t) => `<span class="tag muted">${esc(t)}</span>`).join('')}</span>
       <span class="clip">${clipText(g.s)}</span>
       <span class="row-actions">
         <a class="btn small primary" href="#/play/${esc(g.s.song_id)}"><span class="ms">play_arrow</span>練唱</a>
+        ${plBtn(g)}
         ${editLinks(g, true)}
       </span>
     </li>`).join('')}</ul>`;
@@ -107,8 +118,11 @@ export function renderList(root) {
   const view = getView();
   const artists = countBy(all.map((g) => g.artist).filter(Boolean));
   const tags = countBy(all.flatMap((g) => g.tags));
+  const langs = countBy(all.map((g) => g.lang)).sort((a, b) => LANGS.findIndex(([k]) => k === a[0]) - LANGS.findIndex(([k]) => k === b[0]));
   const favCount = all.filter((g) => g.fav).length;
+  const mineCount = all.filter((g) => g.creator && g.creator === (currentEmail() || '').toLowerCase()).length;
   // 篩選的對象不存在了（例如標籤被改掉），回到全部
+  if (filter.type === 'lang' && !all.some((g) => g.lang === filter.value)) filter = { type: 'all', value: '' };
   if ((filter.type === 'artist' && !artists.some(([a]) => a === filter.value)) || (filter.type === 'tag' && !tags.some(([t]) => t === filter.value))) filter = { type: 'all', value: '' };
   const chip = (type, value, label, n, icon) => {
     const on = filter.type === type && filter.value === value;
@@ -125,7 +139,7 @@ export function renderList(root) {
       <div class="actions">
         <a class="btn primary" href="#/new"><span class="ms">add</span>新增歌曲</a>
         <button class="btn" id="reload" title="重新讀取試算表，看另一個人新增或修改的內容"><span class="ms">refresh</span>重新整理</button>
-        <button class="btn" id="addDemo" title="加入示範歌曲（假歌詞）"><span class="ms">library_add</span>示範歌曲</button>
+        <a class="btn" href="#/playlists"><span class="ms">queue_music</span>播放清單</a>
       </div>
     </div>
 
@@ -139,19 +153,28 @@ export function renderList(root) {
     <div class="chips">
       ${chip('all', '', '全部', all.length)}
       ${chip('fav', '', '我的最愛', favCount, 'favorite')}
+      ${chip('mine', '', '我新增的', mineCount, 'person')}
+      ${langs.length > 1 ? `<span class="chip-label">語言</span>${langs.map(([l, n]) => chip('lang', l, langName(l), n, 'translate')).join('')}` : ''}
       ${artists.length ? `<span class="chip-label">歌手</span>${artists.map(([a, n]) => chip('artist', a, a, n)).join('')}` : ''}
       ${tags.length ? `<span class="chip-label">標籤</span>${tags.map(([t, n]) => chip('tag', t, t, n, 'sell')).join('')}` : ''}
     </div>
     <p class="hint" id="listMsg"></p>
     <div id="songsBox"></div>
+    <dialog class="modal" id="dlgPl">
+      <div class="modal-head"><h3><span class="ms">playlist_add</span>加入播放清單</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <p class="hint" id="plSong"></p>
+      <ul class="pl-checks" id="plChecks"></ul>
+      <div class="pl-new"><input id="plNewName" placeholder="新清單的名稱"><label class="check"><input type="checkbox" id="plNewShared"> 共用給大家</label><button type="button" class="btn" id="plNewBtn"><span class="ms">add</span>建立並加入</button></div>
+      <div class="modal-foot"><span class="hint" id="plMsg"></span><a class="btn" href="#/playlists">管理清單</a><button type="button" class="btn primary" data-close>完成</button></div>
+    </dialog>
   `;
 
   const box = root.querySelector('#songsBox');
   const listMsg = root.querySelector('#listMsg');
   function drawSongs() {
     const list = all.filter(matches);
-    if (!all.length) box.innerHTML = '<p class="empty">還沒有歌曲。按「新增歌曲」或「示範歌曲」開始。</p>';
-    else if (!list.length) box.innerHTML = `<p class="empty">${filter.type === 'fav' && !query ? '還沒有最愛的歌。按歌曲上的愛心加入。' : '找不到符合的歌。'}</p>`;
+    if (!all.length) box.innerHTML = '<p class="empty">還沒有歌曲。按「新增歌曲」開始。</p>';
+    else if (!list.length) box.innerHTML = `<p class="empty">${filter.type === 'fav' && !query ? '還沒有最愛的歌。按歌曲上的愛心加入。' : filter.type === 'mine' && !query ? '還沒有你新增的歌（之前加的歌沒有記錄新增者，可以在試算表的 created_by 欄補上信箱）。' : '找不到符合的歌。'}</p>`;
     else box.innerHTML = getView() === 'rows' ? rowsHtml(list) : gridHtml(list);
   }
   drawSongs();
@@ -169,7 +192,43 @@ export function renderList(root) {
     root.querySelectorAll('.chips .chip').forEach((x) => x.classList.toggle('on', x === b));
     drawSongs();
   });
+  // ---------- 加入播放清單 ----------
+  const dlg = root.querySelector('#dlgPl');
+  const plMsg = root.querySelector('#plMsg');
+  let plSongId = null;
+  function drawChecks() {
+    const lists = listPlaylists();
+    root.querySelector('#plChecks').innerHTML = lists.map((p) => `<li><label class="check"><input type="checkbox" data-plid="${esc(p.playlist_id)}" ${p.ids.includes(plSongId) ? 'checked' : ''}> ${esc(p.name)} <span class="hint">（${p.ids.length} 首）</span>${p.shared ? '<span class="tag mint">共用</span>' : ''}</label></li>`).join('')
+      || '<li class="hint">還沒有清單，在下面輸入名稱建立一個。</li>';
+  }
+  dlg.addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === dlg) { dlg.close(); renderList(root); } });
+  root.querySelector('#plChecks').addEventListener('change', async (e) => {
+    const box = e.target.closest('[data-plid]'); if (!box) return;
+    const p = listPlaylists().find((x) => x.playlist_id === box.dataset.plid);
+    if (!p) return;
+    const ok = await runWrite(box, plMsg, () => setInPlaylist(p.playlist_id, plSongId, box.checked), { busyText: '儲存中…' });
+    if (!ok) box.checked = !box.checked; else plMsg.textContent = box.checked ? `已加入「${p.name}」` : `已從「${p.name}」拿掉`;
+  });
+  root.querySelector('#plNewBtn').addEventListener('click', async (e) => {
+    const input = root.querySelector('#plNewName');
+    const name = input.value.trim();
+    if (!name) { plMsg.textContent = '請輸入清單名稱'; return; }
+    const ok = await runWrite(e.currentTarget, plMsg, () => savePlaylist({ name, ids: [plSongId], shared: root.querySelector('#plNewShared').checked }), { busyText: '建立中…' });
+    if (ok) { input.value = ''; drawChecks(); plMsg.textContent = `已建立「${name}」並加入`; }
+  });
+
   box.addEventListener('click', async (e) => {
+    const pb = e.target.closest('[data-pl]');
+    if (pb) {
+      e.preventDefault();
+      plSongId = pb.dataset.pl;
+      const g = all.find((x) => x.s.song_id === plSongId);
+      root.querySelector('#plSong').textContent = g ? `「${g.s.title}」` : '';
+      plMsg.textContent = '';
+      drawChecks();
+      dlg.showModal();
+      return;
+    }
     const b = e.target.closest('[data-fav]'); if (!b) return;
     e.preventDefault();
     const ids = b.dataset.fav.split(' ');
@@ -178,39 +237,8 @@ export function renderList(root) {
     const ok = await runWrite(b, listMsg, () => setFavorite(ids, on), { busyText: on ? '加入最愛中…' : '移除中…' });
     if (ok) renderList(root); else b.classList.toggle('on', !on);
   });
-  root.querySelector('#addDemo').addEventListener('click', async (e) => {
-    const s = await runWrite(e.currentTarget, listMsg, () => saveSong(DEMO_SONG, DEMO_LINES()), { busyText: '加入中…' });
-    if (s) location.hash = '#/play/' + s.song_id;
-  });
   root.querySelector('#reload').addEventListener('click', async (e) => {
     const ok = await runWrite(e.currentTarget, listMsg, () => loadAll(), { busyText: '讀取中…' });
     if (ok) renderList(root);
   });
 }
-
-// 示範歌曲：影片用 CONNECT WITH 3.11 的第一首時段，歌詞全是自編的假句子
-const DEMO_SONG = {
-  title: '示範歌曲（假歌詞）',
-  artist: '測試',
-  youtube_url: 'https://youtu.be/7p6nC78cwpg',
-  clip_start_sec: 15,
-  clip_end_sec: 338,
-};
-const DEMO_TEXT = [
-  ['今日{きょう}は練習{れんしゅう}の日{ひ}', '今天是練習的日子'],
-  ['空{そら}が青{あお}くてきれいだね', '天空好藍好漂亮呢'],
-  ['[本気]{マジ}で歌{うた}おう', '認真來唱吧'],
-  ['東京|大学{だいがく}の前{まえ}で', '在東京大學前面'],
-  ['明日{あした}もまた会{あ}いましょう', '明天也再見面吧'],
-  ['これは自分{じぶん}で作{つく}った文{ぶん}', '這是自己編的句子'],
-  ['少{すこ}しずつ上手{じょうず}になる', '一點一點變厲害'],
-  ['声{こえ}を出{だ}して読{よ}んでみて', '出聲唸唸看'],
-  ['友達{ともだち}と一緒{いっしょ}に', '和朋友一起'],
-  ['毎日{まいにち}続{つづ}けよう', '每天持續下去吧'],
-  ['ゆっくりでも大丈夫{だいじょうぶ}', '慢慢來也沒關係'],
-  ['最後{さいご}まで頑張{がんば}ろう', '努力到最後吧'],
-];
-const DEMO_LINES = () => DEMO_TEXT.map(([jp, zh], i) => ({
-  start_sec: 20 + i * 6, end_sec: null,
-  jp_ruby: jp, reading_status: 'confirmed', zh, zh_status: 'confirmed', note: null,
-}));

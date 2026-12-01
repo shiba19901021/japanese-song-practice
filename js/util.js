@@ -33,3 +33,9 @@ export function uid(prefix = 's') {
 }
 
 export function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+/** 顯示用的帳號名稱：信箱 @ 前面那段 */
+export function who(email) {
+  const s = String(email || '').trim();
+  return s ? s.split('@')[0] : '';
+}

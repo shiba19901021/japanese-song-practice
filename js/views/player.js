@@ -5,6 +5,7 @@ import { getSettings, setSetting } from '../settings.js';
 import { loadYouTubeApi, parseVideoId, ERROR_TEXT } from '../youtube.js';
 import { rubyToHtml } from '../ruby.js';
 import { esc, formatTime } from '../util.js';
+import { queueFor, stepQueue, playRandomNext, clearQueue, takeAutoplay, refreshQueue } from '../queue.js';
 
 const RATES = [0.5, 0.75, 1, 1.25];
 
@@ -21,6 +22,8 @@ export function renderPlayer(root, songId) {
   const videoId = parseVideoId(song.youtube_url);
   const st = getSettings();
   const incoming = carry && carry.groupId === song.group_id ? carry : null;
+  const autoStart = takeAutoplay();
+  const queue = queueFor(songId);
   carry = null;
 
   root.innerHTML = `
@@ -35,6 +38,14 @@ export function renderPlayer(root, songId) {
       </div>
     </div>
 
+    ${queue ? `
+    <div class="queue-bar">
+      <span class="ms">queue_music</span><span>播放清單：<b>${esc(queue.name)}</b>（${queue.pos + 1}／${queue.ids.length}${queue.random ? '，隨機' : ''}）</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="qPrev" ${queue.pos > 0 ? '' : 'disabled'}><span class="ms">skip_previous</span>上一首</button>
+      <button class="btn small" id="qNext" ${queue.pos + 1 < queue.ids.length ? '' : 'disabled'}><span class="ms">skip_next</span>下一首</button>
+      <button class="btn small" id="qStop" title="停止連續播放（這首歌繼續）"><span class="ms">close</span>結束清單</button>
+    </div>` : ''}
     <div id="stage" class="stage">
       <div class="video-box">
         <div id="yt"></div>
@@ -56,12 +67,13 @@ export function renderPlayer(root, songId) {
         </div>
       </div>
       <div class="lyric-panel">
-        <div class="cur"><div class="zh"></div><div class="jp"></div><div class="line-progress"><i></i></div></div>
-        <div class="next"><div class="zh"></div><div class="jp"></div></div>
+        <div class="slot s0"><div class="zh"></div><div class="jp"></div><div class="line-progress"><i></i></div></div>
+        <div class="slot s1"><div class="zh"></div><div class="jp"></div><div class="line-progress"><i></i></div></div>
       </div>
     </div>
 
     <div class="card practice-bar">
+      <label title="沒有播放清單時，這首歌播完要做什麼">播完 <select data-set="endAction"><option value="next">隨機播下一首</option><option value="stop">停止</option><option value="restart">這首從頭再播</option></select></label>
       <label>速度 <select id="rate">${RATES.map((r) => `<option value="${r}">${r} 倍</option>`).join('')}</select></label>
       <span class="ab">
         A–B 循環：
@@ -88,9 +100,7 @@ export function renderPlayer(root, songId) {
       <div class="settings-row">
         <label>提前顯示 <input type="range" min="0" max="1" step="0.1" data-set="leadSec"> <output data-out="leadSec"></output> 秒</label>
         <label>字體大小 <input type="range" min="0.7" max="1.8" step="0.1" data-set="fontScale"> <output data-out="fontScale"></output></label>
-        <label>播到結束時間後
-          <select data-set="endAction"><option value="stop">停止</option><option value="restart">回到開頭繼續播</option></select>
-        </label>
+
       </div>
     </details>
 
@@ -107,12 +117,12 @@ export function renderPlayer(root, songId) {
   const page = root;
   const stage = root.querySelector('#stage');
   const listEl = root.querySelector('.lyric-list');
-  const curEl = stage.querySelector('.cur');
-  const nextEl = stage.querySelector('.next');
+  // KTV 式兩行：第 1、3、5… 句固定在上面那行，第 2、4、6… 句固定在下面那行，輪流換
+  const slotEls = [...stage.querySelectorAll('.lyric-panel .slot')];
   const msgEl = stage.querySelector('.video-msg');
   const loopBtn = stage.querySelector('[data-cmd="loop"]');
   const fsBtn = stage.querySelector('.side [data-cmd="fs"]');
-  const progEl = stage.querySelector('.line-progress i');
+  let progEl = null;
   const abInfo = root.querySelector('#abInfo');
   const rateSel = root.querySelector('#rate');
 
@@ -200,9 +210,12 @@ export function renderPlayer(root, songId) {
           ready = true;
           player.setPlaybackRate(sessionRate);
           if (incoming) resumeFrom(incoming);
+          else if (autoStart) { player.seekTo(clipStart, true); player.playVideo(); }
           else if (clipStart % 1) player.cueVideoById({ videoId, startSeconds: clipStart });
           raf = requestAnimationFrame(tick);
         },
+        // 影片本身播完（沒有設結束時間的歌）
+        onStateChange: (e) => { if (e.data === 0) onSongEnd(); },
         onPlaybackRateChange: (e) => { sessionRate = e.data; rateSel.value = String(e.data); },
         onError: (e) => showMsg((ERROR_TEXT[e.data] || '影片無法播放') + `（錯誤代碼 ${e.data}）`),
       },
@@ -213,6 +226,32 @@ export function renderPlayer(root, songId) {
     sessionRate = Number(rateSel.value);
     if (ready) player.setPlaybackRate(sessionRate);
   });
+
+  // ---------- 播完一首：清單的下一首／隨機下一首／停止／從頭 ----------
+  let ending = false;
+  async function onSongEnd() {
+    if (ending) return;
+    ending = true;
+    let q = queueFor(songId);
+    if (q) {
+      player.pauseVideo();
+      q = await refreshQueue(); // 先看看清單有沒有被（例如用手機）加歌
+      if (destroyed) return;
+      if (stepQueue(+1, song.version_label)) return;
+      clearQueue();
+      root.querySelector('.queue-bar')?.remove();
+      showMsg('播放清單播完了');
+    } else if (st.endAction === 'next') {
+      player.pauseVideo();
+      if (playRandomNext(songId, song.version_label)) return;
+    }
+    ending = false;
+    player.seekTo(clipStart, true);
+    if (st.endAction !== 'restart' || q) player.pauseVideo();
+  }
+  root.querySelector('#qPrev')?.addEventListener('click', () => stepQueue(-1, song.version_label));
+  root.querySelector('#qNext')?.addEventListener('click', async () => { await refreshQueue(); stepQueue(+1, song.version_label); });
+  root.querySelector('#qStop')?.addEventListener('click', () => { clearQueue(); root.querySelector('.queue-bar')?.remove(); });
 
   function showMsg(text) { msgEl.textContent = text; msgEl.hidden = false; }
 
@@ -231,11 +270,7 @@ export function renderPlayer(root, songId) {
 
     // 播到結束時間
     const ce = clipEnd();
-    if (prevT != null && prevT < ce && t >= ce && t - prevT < 1.5) {
-      player.seekTo(clipStart, true);
-      if (st.endAction !== 'restart') player.pauseVideo();
-      prevT = null; return;
-    }
+    if (prevT != null && prevT < ce && t >= ce && t - prevT < 1.5) { prevT = null; onSongEnd(); return; }
     prevT = t;
 
     // 目前這句與下一句
@@ -252,9 +287,27 @@ export function renderPlayer(root, songId) {
       progEl.style.width = (p * 100).toFixed(1) + '%';
     }
     const key = cur + ',' + nxt;
-    if (key !== lastShown) { lastShown = key; fill(curEl, cur); fill(nextEl, nxt); }
+    if (key !== lastShown) { lastShown = key; showSlots(cur, nxt); }
     const listIdx = cur >= 0 ? cur : s;
     if (listIdx !== lastListIdx) { lastListIdx = listIdx; highlightList(listIdx, cur >= 0); }
+  }
+
+  /** 依照句子在時間軸上的順序決定放上面或下面：目前這句亮，另一行放下一句 */
+  function showSlots(cur, nxt) {
+    const anchor = cur >= 0 ? cur : nxt;
+    const k = timed.findIndex((x) => x.i === anchor);
+    const other = k >= 0 && k + 1 < timed.length ? timed[k + 1].i : -1;
+    const top = k % 2 === 0 ? anchor : other;
+    const bottom = k % 2 === 0 ? other : anchor;
+    [top, bottom].forEach((i, n) => {
+      const el = slotEls[n];
+      fill(el, k < 0 ? -1 : i);
+      el.classList.toggle('active', cur >= 0 && i === cur);
+      el.classList.toggle('upcoming', !(cur >= 0 && i === cur));
+      el.classList.toggle('anchor', i === anchor);
+    });
+    progEl = cur >= 0 ? slotEls[k % 2 === 0 ? 0 : 1].querySelector('.line-progress i') : null;
+    slotEls.forEach((el) => { const p = el.querySelector('.line-progress i'); if (p !== progEl) p.style.width = '0%'; });
   }
 
   function fill(el, i) {

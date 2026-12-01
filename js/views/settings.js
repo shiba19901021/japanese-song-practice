@@ -30,7 +30,7 @@ export function renderSettings(root, { problem, onDone } = {}) {
 
     <div class="card">
       <h3><span class="ms">table_chart</span>試算表的工作表</h3>
-      <p class="hint">試算表需要 <code>songs</code>、<code>lines</code>、<code>favorites</code> 三張工作表，第一列是欄位名稱。新的空白試算表可以按下面的按鈕自動建立；已有資料的不會被動到，只會補上缺少的欄位。</p>
+      <p class="hint">試算表需要 <code>songs</code>、<code>lines</code>、<code>favorites</code>、<code>playlists</code> 四張工作表，第一列是欄位名稱。新的空白試算表可以按下面的按鈕自動建立；已有資料的不會被動到，只會補上缺少的欄位。</p>
       <button class="btn" id="setup">建立工作表／補齊欄位</button> <span class="hint" id="setupMsg"></span>
     </div>
   `;

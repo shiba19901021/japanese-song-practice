@@ -4,11 +4,11 @@
 // 欄位用「名稱」對應，所以在試算表裡調整欄位順序沒關係；多出來的欄位會保留。
 
 import { getToken, invalidateToken } from './auth.js';
-import { SONG_FIELDS, LINE_FIELDS, FAV_FIELDS } from './fields.js';
+import { SONG_FIELDS, LINE_FIELDS, FAV_FIELDS, PLAYLIST_FIELDS } from './fields.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/';
 const SHEET_KEY = 'jsp.spreadsheetId';
-export const SHEETS = { songs: SONG_FIELDS, lines: LINE_FIELDS, favorites: FAV_FIELDS };
+export const SHEETS = { songs: SONG_FIELDS, lines: LINE_FIELDS, favorites: FAV_FIELDS, playlists: PLAYLIST_FIELDS };
 const NAMES = Object.keys(SHEETS);
 
 export class SheetError extends Error {

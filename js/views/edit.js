@@ -1,11 +1,12 @@
 // 編輯畫面：歌曲資料、逐句文字、版本（原曲／伴奏）設定。打點在「打點」畫面。
 
-import { splitTags, getSong, getLines, saveSong, deleteSong, getVersions, copyAsVersion, setGroupSync, overwriteOthers, snapshot } from '../store.js';
+import { splitTags, getSong, getLines, saveSong, deleteSong, getVersions, copyAsVersion, snapshot } from '../store.js';
 import { parseVideoId, loadYouTubeApi, ERROR_TEXT } from '../youtube.js';
 import { esc, parseTime, formatTime } from '../util.js';
 import { parseRuby, serializeRuby, rubyToPlain } from '../ruby.js';
 import { autoRuby } from '../furigana.js';
 import { runWrite } from '../ui.js';
+import { LANGS, langOf } from '../fields.js';
 import { searchLyrics, parseSynced, parsePlain } from '../lrclib.js';
 
 export function renderEdit(root, songId) {
@@ -15,9 +16,8 @@ export function renderEdit(root, songId) {
   const rows = original.map((l) => ({ ...l, _orig: l }));
   const versions = song ? getVersions(song) : [];
   const others = versions.filter((v) => v.song_id !== songId);
-  const syncOn = song?.sync_text !== 'off';
   // 開啟時各版本的修改時間，存檔時用來偵測別人是否改過
-  let expect = song ? snapshot(versions.map((v) => v.song_id)) : {};
+  let expect = song ? snapshot([songId]) : {};
   let dirty = false;
   let loopRange = null; // 邊聽邊改：正在重複播放的句子 { row, start, end }
 
@@ -30,6 +30,7 @@ export function renderEdit(root, songId) {
       </div>
     </div>
     ${song && !song.youtube_url ? '<p class="notice">這是新複製的版本，請先填入這個版本的 YouTube 影片網址，再按儲存。</p>' : ''}
+    ${song?.created_by ? `<p class="hint">新增者：${esc(song.created_by)}</p>` : ''}
     ${song?.updated_by ? `<p class="hint">最後修改：${esc(song.updated_by)}，${esc(new Date(song.updated_at).toLocaleString('zh-TW', { hour12: false }))}</p>` : ''}
     <div class="edit-top ${song ? '' : 'single'}">
     <form id="songForm" class="card form-grid" autocomplete="off">
@@ -40,6 +41,7 @@ export function renderEdit(root, songId) {
       <label>從幾分幾秒開始<input name="clip_start_sec" value="${esc(formatTime(song?.clip_start_sec))}" placeholder="例如 0:15，空白＝影片開頭"></label>
       <label>到幾分幾秒結束<input name="clip_end_sec" value="${esc(formatTime(song?.clip_end_sec))}" placeholder="例如 5:38，空白＝影片結尾"></label>
       <p class="hint wide">整場演唱會的影片，用這兩格設定這首歌的範圍。時間可以寫「5:38」或「338」，也可以帶小數。</p>
+      <label>語言<select name="lang">${LANGS.map(([k, n]) => `<option value="${k}" ${langOf(song) === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="wide">標籤<input name="tags" value="${esc(song?.tags)}" placeholder="例如：演唱會, 想練（用逗號分隔，可以留空）"></label>
       ${versions.length > 1 ? `<label>版本名稱<input name="version_label" value="${esc(song.version_label)}" placeholder="例如 原曲、伴奏"></label>` : ''}
     </form>
@@ -50,14 +52,15 @@ export function renderEdit(root, songId) {
       <h3><span class="ms">layers</span>版本</h3>
       ${others.length ? `
         <p>這首歌還有：${others.map((o) => `<a href="#/edit/${esc(o.song_id)}">${esc(o.version_label || '未命名版本')}</a>`).join('、')}</p>
-        <label class="check"><input type="checkbox" id="syncText" ${syncOn ? 'checked' : ''}> 歌詞、振假名、翻譯和備註與其他版本同步（時間碼各自設定）</label>
-        <p class="hint" id="syncHint">${syncOn ? '儲存時，這一版的文字會自動更新到其他版本。' : '目前各版本各改各的，不會自動合併。'}</p>
-        <button type="button" class="btn" id="overwriteOthers">以這一版的文字覆蓋其他版本</button>
+        <p class="hint">各版本的歌詞、讀音、翻譯和時間都各自獨立，改這一版不會影響其他版本。</p>
       ` : '<p class="hint">只有一個版本。需要伴奏（KTV）版時，按下面的按鈕。</p>'}
       <button type="button" class="btn" id="copyVersion"><span class="ms">graphic_eq</span>製作伴奏（KTV）版</button>
       <span class="hint" id="versionMsg"></span>
       <div class="ktv-panel" id="ktvPanel" hidden>
-        <h4>製作伴奏（KTV）版</h4>
+        <h4>加入伴奏（KTV）版</h4>
+        <p class="hint">有現成的伴奏影片，直接貼網址就好；要自己做的話，看下面的「自己做伴奏影片」。</p>
+        <details class="howto">
+        <summary>自己做伴奏影片（用 MyEdit 去人聲）</summary>
         <ol>
           <li>先準備好這首歌<b>原影片</b>的音檔或影片檔。
             <span class="hint">請用整段、不要剪；這樣伴奏版的時間和原曲一模一樣，不用重新打點。</span></li>
@@ -77,9 +80,14 @@ export function renderEdit(root, songId) {
               </ol>
               <p class="hint">上傳後如果 YouTube 顯示版權聲明、或影片不能嵌入，網站就播不了，只能換別的做法。</p>
             </details></li>
-          <li>把 YouTube 網址貼在下面，按「建立伴奏版」。歌詞、振假名、翻譯、時間碼、開始和結束時間都會從這一版複製過去。</li>
         </ol>
+        </details>
         <label>伴奏影片的 YouTube 網址 <input id="ktvUrl" placeholder="https://youtu.be/…"></label>
+        <div class="ktv-timeline">
+          <label class="check"><input type="radio" name="ktvTimeline" value="same" checked> <span><b>時間軸和原曲一樣</b>：用原曲影片去人聲做的。開始／結束時間和時間碼原樣複製，不用重新打點。</span></label>
+          <label class="check"><input type="radio" name="ktvTimeline" value="other"> <span><b>另一支長度不同的影片</b>（例如現成的 KTV 影片）：時間碼改成從歌曲開頭算起，建好後用「整體偏移」或「打點」對準。</span></label>
+        </div>
+        <p class="hint">歌詞、讀音和翻譯會複製一份過去當起點，之後兩個版本各改各的。</p>
         <div class="row-tools">
           <button type="button" class="btn primary" id="ktvCreate">建立伴奏版</button>
           <button type="button" class="btn" id="ktvCancel">取消</button>
@@ -98,10 +106,10 @@ export function renderEdit(root, songId) {
       <div id="lrcResults"></div>
     </details>
 
-    <div class="card lyrics-card">
+    <div class="card lyrics-card ${langOf(song) === 'ja' ? '' : 'no-ruby'} ${langOf(song) === 'zh' ? 'no-tr' : ''}">
       <div class="lyrics-head">
         <h3><span class="ms">lyrics</span>歌詞（一句一列）</h3>
-        <button type="button" class="btn small" data-open="dlgHelp"><span class="ms">help</span>振假名寫法</button>
+        <button type="button" class="btn small ruby-only" data-open="dlgHelp"><span class="ms">help</span>振假名寫法</button>
       </div>
 
       <div class="workbar ${song && parseVideoId(song.youtube_url) ? '' : 'no-video'}">
@@ -121,20 +129,20 @@ export function renderEdit(root, songId) {
           <div class="wb-group">
             <span class="wb-label">加入歌詞</span>
             <div class="wb-btns">
-              <button type="button" class="btn" data-open="dlgJp"><span class="ms">content_paste</span>貼上日文</button>
+              <button type="button" class="btn" data-open="dlgJp"><span class="ms">content_paste</span>貼上歌詞</button>
               <button type="button" class="btn" id="addRow"><span class="ms">add</span>新增一句</button>
             </div>
           </div>
-          <div class="wb-group">
+          <div class="wb-group ruby-only">
             <span class="wb-label">振假名</span>
             <div class="wb-btns">
               <button type="button" class="btn" id="autoRuby" title="只處理還沒確認的句子。第一次會下載約 18 MB 的字典，要等幾秒。"><span class="ms">auto_fix_high</span>自動標振假名</button>
             </div>
           </div>
-          <div class="wb-group">
+          <div class="wb-group tr-only">
             <span class="wb-label">翻譯</span>
             <div class="wb-btns">
-              <button type="button" class="btn" id="openGT" title="開新分頁，把整首日文（每行加編號）帶進 Google 翻譯"><span class="ms">translate</span>① 用 Google 翻譯開啟</button>
+              <button type="button" class="btn" id="openGT" title="開新分頁，把整首歌詞（每行加編號）帶進 Google 翻譯"><span class="ms">translate</span>① 用 Google 翻譯開啟</button>
               <button type="button" class="btn" data-open="dlgZh"><span class="ms">content_paste_go</span>② 貼上中文翻譯</button>
             </div>
           </div>
@@ -150,20 +158,20 @@ export function renderEdit(root, songId) {
               <span class="shift-total" id="shiftTotal"></span>
             </div>
           </div>
-          <div class="wb-msg" id="autoMsg">預覽欄的漢字可以直接點來改讀音。</div>
+          <div class="wb-msg" id="autoMsg"><span class="ruby-only">預覽欄的漢字可以直接點來改讀音。</span></div>
         </div>
       </div>
 
       <table class="line-table">
-        <thead><tr><th>#</th><th>開始時間</th><th>日文（振假名格式）</th><th>預覽（點漢字改讀音）</th><th>讀音</th><th>中文</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>開始時間</th><th><span class="ruby-only">日文（振假名格式）</span><span class="ruby-hide">歌詞</span></th><th class="ruby-only">預覽（點漢字改讀音）</th><th class="ruby-only">讀音</th><th>中文</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <button type="button" class="btn" id="addRowBottom"><span class="ms">add</span>新增一句</button>
     </div>
 
     <dialog class="modal" id="dlgJp">
-      <div class="modal-head"><h3><span class="ms">content_paste</span>貼上日文歌詞</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
-      <p class="hint">一行一句，會加在最後面。貼進來的句子標成「未標記」，之後可以按「自動標振假名」。</p>
+      <div class="modal-head"><h3><span class="ms">content_paste</span>貼上歌詞</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <p class="hint">一行一句，會加在最後面。日文歌貼進來的句子標成「未標記」，之後可以按「自動標振假名」。</p>
       <textarea id="bulk" rows="12" placeholder="一行一句"></textarea>
       <div class="modal-foot"><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="bulkAdd"><span class="ms">add</span>加入</button></div>
     </dialog>
@@ -208,8 +216,8 @@ export function renderEdit(root, songId) {
         <td class="num">${i + 1}</td>
         <td><input class="t" data-k="start_sec" value="${esc(r._timeText ?? formatTime(r.start_sec, 2))}" size="8"></td>
         <td><input class="jp" data-k="jp_ruby" value="${esc(r.jp_ruby)}"></td>
-        <td class="preview">${previewHtml(r.jp_ruby)}</td>
-        <td class="status">${statusHtml(r)}</td>
+        <td class="preview ruby-only">${previewHtml(r.jp_ruby)}</td>
+        <td class="status ruby-only">${statusHtml(r)}</td>
         <td class="zh-cell"><input class="zh" data-k="zh" value="${esc(r.zh)}">${zhStatusHtml(r)}</td>
         <td class="row-btns">
           ${song ? `<button type="button" class="btn small" data-act="listen" title="聽這一句" ${rowStart(r) == null ? 'disabled' : ''}>♪</button>` : ''}
@@ -254,6 +262,15 @@ export function renderEdit(root, songId) {
     if (b.dataset.act === 'down' && i < rows.length - 1) [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
     setDirty(); draw();
   });
+  // ---------- 語言：只有日文歌有振假名；中文歌不用翻譯 ----------
+  const currentLang = () => String(new FormData(root.querySelector('#songForm')).get('lang') || 'ja');
+  const applyLang = () => {
+    const card = root.querySelector('.lyrics-card');
+    card.classList.toggle('no-ruby', currentLang() !== 'ja');
+    card.classList.toggle('no-tr', currentLang() === 'zh');
+  };
+  root.querySelector('select[name="lang"]').addEventListener('change', applyLang);
+
   // ---------- 工具列：彈出視窗 ----------
   const toolMsg = root.querySelector('#autoMsg');
   const openDlg = (id) => {
@@ -408,8 +425,9 @@ export function renderEdit(root, songId) {
     setDirty(); draw();
     lrcResults.innerHTML = '';
     const timed = imported[0].start_sec != null;
-    lrcMsg.textContent = `已匯入 ${imported.length} 句${timed ? '（含時間碼）' : '（只有文字，請到「打點」畫面打時間）'}。接著自動標振假名…`;
-    root.querySelector('#autoRuby').click();
+    const ja = currentLang() === 'ja';
+    lrcMsg.textContent = `已匯入 ${imported.length} 句${timed ? '（含時間碼）' : '（只有文字，請到「打點」畫面打時間）'}。${ja ? '接著自動標振假名…' : ''}`;
+    if (ja) root.querySelector('#autoRuby').click();
     root.querySelector('#rows').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
 
@@ -454,7 +472,8 @@ export function renderEdit(root, songId) {
     // 每行加編號：Google 翻譯比較不會把兩行併成一句，貼回來時也能照編號對應
     const text = rows.map((r, i) => `${i + 1}. ${rubyToPlain(r.jp_ruby).trim()}`).join('\n');
     if (!text.trim()) { toolMsg.textContent = '還沒有日文歌詞。'; return; }
-    window.open('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(text), '_blank', 'noopener');
+    const sl = { ja: 'ja', ko: 'ko', en: 'en' }[currentLang()] || 'auto';
+    window.open(`https://translate.google.com/?sl=${sl}&tl=zh-TW&op=translate&text=` + encodeURIComponent(text), '_blank', 'noopener');
   });
 
   let align = null; // 行數不一致時，使用者手動對齊中的翻譯行
@@ -619,6 +638,7 @@ export function renderEdit(root, songId) {
       youtube_url: url, clip_start_sec: cs, clip_end_sec: ce,
       lrclib_id: lrclibId,
       tags: splitTags(f.get('tags')).join(', ') || null,
+      lang: String(f.get('lang') || 'ja'),
     };
     if (f.has('version_label')) songData.version_label = String(f.get('version_label')).trim() || null;
     return { errors, songData, lines };
@@ -628,9 +648,7 @@ export function renderEdit(root, songId) {
   async function doSave(btn) {
     const { errors, songData, lines } = collect();
     if (errors.length) { msg.textContent = errors.join('；'); msg.classList.add('error'); return null; }
-    if (song) songData.sync_text = getSong(songId)?.sync_text ?? songData.sync_text;
-    const origNos = rows.map((r) => r._orig?.line_no ?? null);
-    const saved = await runWrite(btn, msg, (force) => saveSong(songData, lines, { expect, force, origNos }));
+    const saved = await runWrite(btn, msg, (force) => saveSong(songData, lines, { expect, force }));
     if (!saved) return null;
     dirty = false;
     return saved;
@@ -642,27 +660,6 @@ export function renderEdit(root, songId) {
   });
 
   // ---------- 版本 ----------
-  const vmsg = root.querySelector('#versionMsg');
-  root.querySelector('#syncText')?.addEventListener('change', async (e) => {
-    const box = e.target;
-    const on = box.checked;
-    if (on && !confirm('打開同步後，下次儲存時，這一版的歌詞、振假名、翻譯和備註會覆蓋其他版本。確定嗎？')) { box.checked = false; return; }
-    const ok = await runWrite(box, vmsg, () => setGroupSync(song.group_id, on));
-    if (!ok) { box.checked = !on; return; }
-    expect = snapshot(versions.map((v) => v.song_id));
-    root.querySelector('#syncHint').textContent = on ? '儲存時，這一版的文字會自動更新到其他版本。' : '目前各版本各改各的，不會自動合併。';
-  });
-  root.querySelector('#overwriteOthers')?.addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    const names = others.map((o) => o.version_label || '未命名版本').join('、');
-    if (!confirm(`確定要用這一版的歌詞、振假名、翻譯和備註，覆蓋「${names}」嗎？\n時間碼不會被改動。覆蓋後無法復原。`)) return;
-    if (dirty) {
-      if (!confirm('這一版有還沒儲存的修改，要先儲存再覆蓋嗎？\n（按「取消」就不覆蓋）')) return;
-      if (!(await doSave(btn))) return;
-    }
-    const ok = await runWrite(btn, vmsg, (force) => overwriteOthers(songId, { expect: snapshot(versions.map((v) => v.song_id)), force }));
-    if (ok) vmsg.textContent = `已覆蓋「${names}」的文字`;
-  });
   const ktvPanel = root.querySelector('#ktvPanel');
   root.querySelector('#copyVersion')?.addEventListener('click', () => {
     ktvPanel.hidden = false;
@@ -680,7 +677,7 @@ export function renderEdit(root, songId) {
       if (!confirm('要先儲存目前的修改，再建立伴奏版嗎？')) return;
       if (!(await doSave(btn))) return;
     }
-    const copy = await runWrite(btn, kmsg, (force) => copyAsVersion(songId, '伴奏', { expect: snapshot([songId]), force, youtubeUrl: url }), { busyText: '建立中…' });
+    const copy = await runWrite(btn, kmsg, (force) => copyAsVersion(songId, '伴奏', { expect: snapshot([songId]), force, youtubeUrl: url, sameTimeline: root.querySelector('input[name="ktvTimeline"]:checked').value === 'same' }), { busyText: '建立中…' });
     if (copy) location.hash = '#/play/' + copy.song_id;
   });
   root.querySelector('#deleteBtn')?.addEventListener('click', async (e) => {

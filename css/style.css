@@ -473,3 +473,78 @@ dialog.modal textarea { margin: 8px 0; resize: vertical; }
 .shift-inline .btn.small { min-width: 3em; font-family: var(--mono); }
 .shift-inline input { width: 4.6em; padding: 3px 6px; font-family: var(--mono); text-align: center; }
 .shift-total { font-size: .8rem; color: var(--amber); }
+.ktv-timeline { display: grid; gap: 8px; margin: 10px 0; } .ktv-timeline .check { align-items: flex-start; font-weight: 400; } .ktv-timeline input { margin-top: 4px; }
+
+/* ---------- KTV 式兩行歌詞：上下兩行固定，輪流換句 ---------- */
+.lyric-panel .slot { padding: 4px 0; transition: opacity .25s, color .25s; }
+.lyric-panel .slot + .slot { margin-top: 6px; padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .07); }
+.lyric-panel .slot.upcoming { opacity: .42; }
+.next-same .lyric-panel .slot.upcoming { opacity: .85; }
+.lyric-panel .slot.upcoming .zh { color: var(--muted); }
+.lyric-panel .slot.upcoming .line-progress { visibility: hidden; }
+.lyric-panel .slot.empty-line { visibility: hidden; }
+.hide-next .lyric-panel .slot.upcoming:not(.anchor) { visibility: hidden; }
+.lyric-panel .slot .jp { min-height: 2.2em; }
+.stage.is-fs .lyric-panel .slot + .slot { border-top-color: rgba(255, 255, 255, .1); }
+.stage.is-fs .lyric-panel .slot .jp { font-size: calc(2.3rem * var(--lyric-scale)); line-height: 1.95; }
+.stage.is-fs .lyric-panel .slot .zh { font-size: calc(1.3rem * var(--lyric-scale)); }
+@media (max-width: 700px) {
+  .stage.is-fs .lyric-panel .slot .jp { font-size: calc(1.6rem * var(--lyric-scale)); }
+  .stage.is-fs .lyric-panel .slot .zh { font-size: calc(1rem * var(--lyric-scale)); }
+}
+
+/* 非日文歌：沒有振假名；中文歌：沒有翻譯工具 */
+.ruby-hide { display: none; }
+.no-ruby .ruby-only { display: none !important; }
+.no-ruby .ruby-hide { display: inline; }
+.no-tr .tr-only { display: none !important; }
+
+/* ---------- 播放清單 ---------- */
+.tile > .fav { position: static; }
+.tile-btns { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.pl-add { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(17, 19, 25, .6); color: var(--muted); cursor: pointer; flex: none; }
+.pl-add:hover { color: var(--lav); }
+.song-row .pl-add { background: transparent; width: 30px; height: 30px; }
+.pl-checks { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.pl-checks li { padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.pl-new { display: flex; gap: 8px; margin: 10px 0; }
+.pl-new input { flex: 1; }
+
+.pl-grid { list-style: none; margin: 18px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.pl-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.pl-cover { display: grid; aspect-ratio: 16 / 10; background: var(--card-hi); place-items: center; color: var(--dim); font-size: 2.2rem; overflow: hidden; }
+.pl-cover.n2, .pl-cover.n3, .pl-cover.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; place-items: stretch; }
+.pl-cover.n2 img { grid-row: span 2; }
+.pl-cover.n3 img:first-child { grid-row: span 2; }
+.pl-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pl-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 2px; }
+.pl-body .actions { margin-top: 10px; }
+.pl-name { font: inherit; font-size: 1.3rem; font-weight: 600; background: transparent; border: 1px solid transparent; padding: 2px 8px; width: min(420px, 60vw); }
+.pl-name:hover { border-color: var(--line); }
+.pl-edit { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pl-edit .card { margin: 16px 0 0; }
+.pl-songs, .pl-pick { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.pl-songs li, .pl-pick li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.pl-songs li img { width: 64px; height: 40px; object-fit: cover; border-radius: 6px; flex: none; }
+.pl-songs .num { font-family: var(--mono); color: var(--dim); width: 1.8em; text-align: right; font-size: .82rem; }
+.pl-song { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pl-song .song-artist { font-weight: 400; font-size: .84rem; margin-left: 6px; }
+.pl-pick { max-height: 60vh; overflow-y: auto; margin-top: 10px; }
+@media (max-width: 860px) { .pl-edit { grid-template-columns: 1fr; } }
+
+/* 播放畫面：清單列 */
+.queue-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px;
+  background: var(--lav-soft); border: 1px solid rgba(165, 180, 252, .3); color: var(--lav); }
+.queue-bar b { color: var(--text-hi); }
+.queue-bar .spacer { flex: 1; }
+.pl-pick { overflow-x: hidden; } .pl-pick li, .pl-songs li { min-width: 0; }
+
+/* 新增者 */
+.tile .creator { font-size: .74rem; color: var(--dim); display: flex; align-items: center; gap: 3px; }
+.tile .creator .ms { font-size: 1em; }
+.section-title { margin: 22px 0 0; display: flex; align-items: center; gap: 8px; color: var(--text-hi); font-size: 1.05rem; }
+.section-title .ms { color: var(--accent); }
+.pl-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.pl-share .check { align-items: flex-start; flex: 1; min-width: 260px; }
+.pl-share .check input { margin-top: 4px; }
+.pl-new .check { white-space: nowrap; font-size: .86rem; }

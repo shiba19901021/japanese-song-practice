@@ -4,6 +4,8 @@
 //   #/edit/<id>   編輯歌曲
 //   #/tap/<id>    打點編輯器
 //   #/play/<id>   播放畫面
+//   #/playlists   播放清單
+//   #/playlist/<id> 編輯一個播放清單
 //   #/trash       垃圾桶
 //   #/settings    設定
 
@@ -13,6 +15,7 @@ import { renderTap } from './views/tap.js';
 import { renderPlayer } from './views/player.js';
 import { renderSettings, renderLogin } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
+import { renderPlaylists, renderPlaylist } from './views/playlists.js';
 import { getClientId, hasValidToken, currentEmail, preloadGis } from './auth.js';
 import { getSpreadsheetId } from './sheets.js';
 import { loadAll, isLoaded } from './store.js';
@@ -77,6 +80,8 @@ async function route() {
   else if (view === 'tap') cleanup = renderTap(app, sid);
   else if (view === 'play') cleanup = renderPlayer(app, sid);
   else if (view === 'trash') cleanup = renderTrash(app);
+  else if (view === 'playlists') cleanup = renderPlaylists(app);
+  else if (view === 'playlist') cleanup = renderPlaylist(app, sid);
   else cleanup = renderList(app);
   if (typeof cleanup !== 'function') cleanup = null;
 }
