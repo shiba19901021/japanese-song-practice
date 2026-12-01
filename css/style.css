@@ -548,3 +548,23 @@ dialog.modal textarea { margin: 8px 0; resize: vertical; }
 .pl-share .check { align-items: flex-start; flex: 1; min-width: 260px; }
 .pl-share .check input { margin-top: 4px; }
 .pl-new .check { white-space: nowrap; font-size: .86rem; }
+
+/* 伴奏版：兩張選擇卡片 */
+.choice-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.choice-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); cursor: pointer; font-weight: 400; transition: border-color .15s, box-shadow .15s, background .15s; }
+.choice-card:hover { border-color: rgba(255, 149, 125, .45); }
+.choice-card input { position: absolute; opacity: 0; pointer-events: none; }
+.choice-card:has(input:checked) { border-color: var(--accent); box-shadow: var(--glow); background: linear-gradient(180deg, rgba(255, 149, 125, .08), var(--card)); }
+.choice-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.choice-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text-hi); }
+.choice-title .ms { color: var(--accent); }
+.choice-card:has(input:checked) .choice-title::after { content: "已選"; margin-left: auto; font-size: .72rem; padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.choice-desc { font-size: .86rem; color: var(--muted); }
+.choice-card .btn { align-self: flex-start; margin-top: 2px; }
+.howto-steps { padding-left: 1.4em; margin: 8px 0; }
+.howto-steps li { margin: 10px 0; }
+.howto-steps .hint { display: block; margin-top: 2px; }
+.howto-steps ul { margin: 6px 0; }
+@media (max-width: 700px) { .choice-cards { grid-template-columns: 1fr; } }
+.edit-top .choice-cards { grid-template-columns: 1fr; } .choice-card .btn { white-space: normal; text-align: left; } .edit-top > .card { min-width: 0; }

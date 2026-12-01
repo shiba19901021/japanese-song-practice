@@ -58,34 +58,20 @@ export function renderEdit(root, songId) {
       <span class="hint" id="versionMsg"></span>
       <div class="ktv-panel" id="ktvPanel" hidden>
         <h4>加入伴奏（KTV）版</h4>
-        <p class="hint">有現成的伴奏影片，直接貼網址就好；要自己做的話，看下面的「自己做伴奏影片」。</p>
-        <details class="howto">
-        <summary>自己做伴奏影片（用 MyEdit 去人聲）</summary>
-        <ol>
-          <li>先準備好這首歌<b>原影片</b>的音檔或影片檔。
-            <span class="hint">請用整段、不要剪；這樣伴奏版的時間和原曲一模一樣，不用重新打點。</span></li>
-          <li>用 <a href="https://myedit.online/tw/audio-editor/vocal-remover/edit" target="_blank" rel="noopener noreferrer">MyEdit 去人聲</a>（每天可以免費用一次）把人聲去掉。</li>
-          <li>去人聲下載的是 MP3，YouTube 不收 MP3，要先做成影片，再上傳到 YouTube。隱私設定選「公開」或「不公開」，不要選「私人」（私人影片沒辦法放進網站）。
-            <details class="howto">
-              <summary>怎麼把 MP3 做成影片？（用 Clipchamp，免費）</summary>
-              <ol>
-                <li>打開 Clipchamp：Windows 11 內建，在「開始」選單搜尋「Clipchamp」；Mac 或其他電腦用瀏覽器開 <a href="https://app.clipchamp.com/" target="_blank" rel="noopener noreferrer">app.clipchamp.com</a>。第一次要登入 Microsoft 帳號。</li>
-                <li>按「建立新影片」，把去人聲的 MP3 和一個畫面拖進去。畫面二選一：
-                  <ul>
-                    <li><b>原影片檔（推薦）</b>：放到時間軸上，在原影片上按右鍵把它的聲音刪掉（或把音量調到 0），再把 MP3 放到下面，兩個都從 0 秒開始。畫面和伴奏會完全對齊。</li>
-                    <li><b>一張圖片</b>（例如專輯封面）：放到時間軸上，把圖片右邊拉長到和 MP3 一樣長。</li>
-                  </ul></li>
-                <li>先播放幾段確認聲音和畫面對得上，再按右上角「匯出」，選 720p。</li>
-                <li>匯出的 MP4 上傳到 YouTube（<a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> →「建立」→「上傳影片」）。</li>
-              </ol>
-              <p class="hint">上傳後如果 YouTube 顯示版權聲明、或影片不能嵌入，網站就播不了，只能換別的做法。</p>
-            </details></li>
-        </ol>
-        </details>
         <label>伴奏影片的 YouTube 網址 <input id="ktvUrl" placeholder="https://youtu.be/…"></label>
-        <div class="ktv-timeline">
-          <label class="check"><input type="radio" name="ktvTimeline" value="same" checked> <span><b>時間軸和原曲一樣</b>：用原曲影片去人聲做的。開始／結束時間和時間碼原樣複製，不用重新打點。</span></label>
-          <label class="check"><input type="radio" name="ktvTimeline" value="other"> <span><b>另一支長度不同的影片</b>（例如現成的 KTV 影片）：時間碼改成從歌曲開頭算起，建好後用「整體偏移」或「打點」對準。</span></label>
+        <p class="hint">這支伴奏影片是哪一種？</p>
+        <div class="choice-cards">
+          <label class="choice-card">
+            <input type="radio" name="ktvTimeline" value="same" checked>
+            <span class="choice-title"><span class="ms">content_copy</span>用原曲影片去人聲做的</span>
+            <span class="choice-desc">時間軸和原曲一樣。開始／結束時間和時間碼原樣複製，不用重新打點。</span>
+            <button type="button" class="btn small" data-open="dlgKtvHelp"><span class="ms">school</span>自己做伴奏影片的教學</button>
+          </label>
+          <label class="choice-card">
+            <input type="radio" name="ktvTimeline" value="other">
+            <span class="choice-title"><span class="ms">movie</span>另一支長度不同的影片</span>
+            <span class="choice-desc">例如現成的 KTV 影片。時間碼改成從歌曲開頭算起，建好後用「整體偏移」或「打點」對準。</span>
+          </label>
         </div>
         <p class="hint">歌詞、讀音和翻譯會複製一份過去當起點，之後兩個版本各改各的。</p>
         <div class="row-tools">
@@ -184,6 +170,26 @@ export function renderEdit(root, songId) {
       <div id="zhAlign"></div>
     </dialog>
 
+
+    <dialog class="modal wide" id="dlgKtvHelp">
+      <div class="modal-head"><h3><span class="ms">school</span>自己做伴奏（KTV）影片</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
+      <ol class="howto-steps">
+        <li><b>下載原曲的聲音</b>：到 <a href="https://am4a.cc/" target="_blank" rel="noopener noreferrer">am4a.cc</a> 貼上原曲的 YouTube 網址，下載 MP3 或 M4A。
+          <span class="hint">要下載<b>整段</b>原影片，不要剪，伴奏的時間才會和原曲一樣。這類下載網站廣告多，只按真正的下載按鈕，不要安裝它推薦的任何程式。</span></li>
+        <li><b>去人聲</b>：把檔案上傳到 <a href="https://myedit.online/tw/audio-editor/vocal-remover/edit" target="_blank" rel="noopener noreferrer">MyEdit 去人聲</a>（每天可以免費用一次），下載去掉人聲的 MP3。</li>
+        <li><b>打開 Clipchamp</b>：Windows 11 內建，在「開始」選單搜尋「Clipchamp」；Mac 或其他電腦用瀏覽器開 <a href="https://app.clipchamp.com/" target="_blank" rel="noopener noreferrer">app.clipchamp.com</a>。第一次要登入 Microsoft 帳號。</li>
+        <li><b>做成影片</b>：按「建立新影片」，把去人聲的 MP3 和一個畫面拖進去。畫面二選一：
+          <ul>
+            <li><b>原影片檔（推薦）</b>：放到時間軸上，在原影片上按右鍵把它的聲音刪掉（或把音量調到 0），再把 MP3 放到下面，兩個都從 0 秒開始。畫面和伴奏會完全對齊。</li>
+            <li><b>一張圖片</b>（例如專輯封面）：放到時間軸上，把圖片右邊拉長到和 MP3 一樣長。</li>
+          </ul></li>
+        <li><b>匯出</b>：先播放幾段確認聲音和畫面對得上，再按右上角「匯出」，選 720p。</li>
+        <li><b>上傳到 YouTube</b>：<a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> →「建立」→「上傳影片」。隱私設定選「公開」或「不公開」，不要選「私人」（私人影片沒辦法放進網站）。</li>
+        <li><b>回到這裡</b>：把 YouTube 網址貼到「伴奏影片的 YouTube 網址」，選「<b>用原曲影片去人聲做的</b>」，按「建立伴奏版」。</li>
+      </ol>
+      <p class="hint">上傳後如果 YouTube 顯示版權聲明、或影片不能嵌入，網站就播不了，只能換別的影片。</p>
+      <div class="modal-foot"><button type="button" class="btn primary" data-close>知道了</button></div>
+    </dialog>
 
     <dialog class="modal" id="dlgHelp">
       <div class="modal-head"><h3><span class="ms">help</span>振假名寫法</h3><button type="button" class="btn small" data-close><span class="ms">close</span></button></div>
