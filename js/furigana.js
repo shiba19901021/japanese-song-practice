@@ -28,7 +28,7 @@ export function loadFurigana() {
       const Analyzer = window.KuromojiAnalyzer.default || window.KuromojiAnalyzer;
       const k = new Kuroshiro();
       // kuromoji 會用 path.join 接檔名，完整網址的「//」會被吃掉，所以用相對於網頁的路徑
-      await k.init(new Analyzer({ dictPath: 'vendor/kuromoji-dict/' }));
+      await k.init(new Analyzer({ dictPath: new URL('kuromoji-dict/', BASE).pathname }));
       return k;
     })().catch((e) => { ready = null; throw new Error('振假名字典載入失敗，請檢查網路後再試一次。（' + (e.message || e) + '）'); });
   }

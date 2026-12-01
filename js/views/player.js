@@ -57,6 +57,7 @@ export function renderPlayer(root, songId) {
         </div>
         <div class="side right">
           <button data-cmd="next" title="下一句（→）"><span class="ms">skip_next</span><span class="lbl">下一句</span></button>
+          <button data-cmd="nextSong" title="下一首（有播放清單就照清單，沒有就隨機）"><span class="ms">queue_play_next</span><span class="lbl">下一首</span></button>
           <button data-cmd="loop" title="單句循環"><span class="ms">repeat_one</span><span class="lbl">單句循環</span></button>
           <button data-cmd="fs" title="全螢幕"><span class="ms">fullscreen</span><span class="lbl">全螢幕</span></button>
         </div>
@@ -363,6 +364,13 @@ export function renderPlayer(root, songId) {
       updateLoopUi();
     },
     fs: () => toggleFullscreen(),
+    nextSong: async () => {
+      if (queueFor(songId)) {
+        await refreshQueue(); // 先看看清單有沒有被（例如用手機）加歌
+        if (stepQueue(+1, song.version_label)) return;
+      }
+      playRandomNext(songId, song.version_label);
+    },
   };
   stage.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => commands[b.dataset.cmd]()));
 

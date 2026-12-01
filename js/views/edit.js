@@ -255,7 +255,8 @@ export function renderEdit(root, songId) {
       tr.querySelector('.zh-status')?.remove();
     }
     if (k === 'jp_ruby') {
-      r.reading_status = 'confirmed';
+      // 有寫讀音（{ }）才算手動確認過；只打文字、沒有讀音的句子留給自動標記處理
+      r.reading_status = hasReading(r.jp_ruby) ? 'confirmed' : null;
       tr.querySelector('.preview').innerHTML = previewHtml(r.jp_ruby);
       tr.querySelector('.status').innerHTML = statusHtml(r);
     }
@@ -594,8 +595,9 @@ export function renderEdit(root, songId) {
   root.querySelector('#autoRuby').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const amsg = root.querySelector('#autoMsg');
-    const todo = rows.filter((r) => r.reading_status !== 'confirmed' && (r.jp_ruby || '').trim());
-    const skipped = rows.filter((r) => r.reading_status === 'confirmed').length;
+    // 已確認但一個讀音都沒有、又有漢字的句子（以前手打的），也一起處理：沒有手動讀音可以被蓋掉
+    const todo = rows.filter((r) => (r.jp_ruby || '').trim() && (r.reading_status !== 'confirmed' || (!hasReading(r.jp_ruby) && HAS_KANJI.test(r.jp_ruby))));
+    const skipped = rows.filter((r) => r.reading_status === 'confirmed' && !todo.includes(r)).length;
     if (!todo.length) { amsg.textContent = `沒有要處理的句子（${skipped} 句已確認，不會被改動）。`; return; }
     btn.disabled = true;
     amsg.classList.remove('error');
@@ -605,7 +607,7 @@ export function renderEdit(root, songId) {
       for (const r of todo) {
         const out = await autoRuby(r.jp_ruby);
         if (out == null) { failed++; continue; }
-        if (r.reading_status === 'confirmed') continue; // 等待期間被手動改過，就不動
+        if (r.reading_status === 'confirmed' && hasReading(r.jp_ruby)) continue; // 等待期間被手動改過，就不動
         r.jp_ruby = out;
         r.reading_status = 'auto';
         done++;
@@ -766,6 +768,10 @@ function zhStatusHtml(r) {
   if (r.zh_status !== 'auto' || !(r.zh || '').trim()) return '';
   return '<span class="zh-status"><span class="tag auto">自動翻譯</span> <button type="button" class="btn small" data-act="zhConfirm" title="翻譯沒問題，標成已確認">確認</button></span>';
 }
+
+const HAS_KANJI = /[\p{Script=Han}々〆ヶ]/u;
+/** 句子裡有沒有手寫的讀音 */
+function hasReading(jp) { return /\{[^}]*\}/.test(jp || ''); }
 
 function statusHtml(r) {
   if (!(r.jp_ruby || '').trim()) return '';
