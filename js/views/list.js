@@ -155,7 +155,7 @@ export function renderList(root) {
       ${chip('fav', '', '我的最愛', favCount, 'favorite')}
       ${chip('mine', '', '我新增的', mineCount, 'person')}
       ${langs.length > 1 ? `<span class="chip-label">語言</span>${langs.map(([l, n]) => chip('lang', l, langName(l), n, 'translate')).join('')}` : ''}
-      ${artists.length ? `<span class="chip-label">歌手</span>${artists.map(([a, n]) => chip('artist', a, a, n)).join('')}` : ''}
+      ${artists.length ? `<span class="chip-label">歌手</span><select class="artist-select ${filter.type === 'artist' ? 'on' : ''}" aria-label="依歌手篩選"><option value="">全部歌手</option>${[...artists].sort((x, y) => x[0].localeCompare(y[0], 'zh-TW')).map(([a, n]) => `<option value="${esc(a)}" ${filter.type === 'artist' && filter.value === a ? 'selected' : ''}>${esc(a)}（${n}）</option>`).join('')}</select>` : ''}
       ${tags.length ? `<span class="chip-label">標籤</span>${tags.map(([t, n]) => chip('tag', t, t, n, 'sell')).join('')}` : ''}
     </div>
     <p class="hint" id="listMsg"></p>
@@ -190,6 +190,15 @@ export function renderList(root) {
     const b = e.target.closest('[data-ft]'); if (!b) return;
     filter = { type: b.dataset.ft, value: b.dataset.fv };
     root.querySelectorAll('.chips .chip').forEach((x) => x.classList.toggle('on', x === b));
+    const sel = root.querySelector('.artist-select');
+    if (sel) { sel.value = ''; sel.classList.remove('on'); }
+    drawSongs();
+  });
+  root.querySelector('.artist-select')?.addEventListener('change', (e) => {
+    const v = e.target.value;
+    filter = v ? { type: 'artist', value: v } : { type: 'all', value: '' };
+    root.querySelectorAll('.chips .chip').forEach((x) => x.classList.toggle('on', !v && x.dataset.ft === 'all'));
+    e.target.classList.toggle('on', !!v);
     drawSongs();
   });
   // ---------- 加入播放清單 ----------

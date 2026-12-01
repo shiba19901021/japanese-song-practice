@@ -1,6 +1,6 @@
 {
-  "name": "唱歌學日文",
-  "short_name": "唱歌學日文",
+  "name": "唱歌學語言",
+  "short_name": "唱歌學語言",
   "start_url": "./",
   "scope": "./",
   "display": "browser",

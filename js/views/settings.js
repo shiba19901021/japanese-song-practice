@@ -76,7 +76,7 @@ export function renderLogin(root, { onDone } = {}) {
   root.innerHTML = `
     <div class="login card">
       <div class="logo"><span class="ms">music_note</span></div>
-      <h2>唱歌學日文</h2>
+      <h2>唱歌學語言</h2>
       <p>請用 Google 帳號登入。只有被分享歌庫試算表的帳號看得到內容。</p>
       <p><button class="btn primary big" id="login"><span class="ms">login</span>用 Google 登入</button></p>
       <p class="hint" id="loginMsg"></p>

@@ -1,4 +1,4 @@
-/* 唱歌學日文：深夜卡拉 OK 風（參考 Stitch 設計稿，只用深色） */
+/* 唱歌學語言：深夜卡拉 OK 風（參考 Stitch 設計稿，只用深色） */
 
 :root {
   --bg: #111319;
@@ -601,3 +601,7 @@ dialog.modal textarea { margin: 8px 0; resize: vertical; }
 .help-sec ul ul { margin: 4px 0; }
 .help-sec code { background: var(--surface); padding: 1px 6px; border-radius: 6px; }
 kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); font: inherit; font-size: .85em; }
+
+/* 歌手篩選：下拉選單 */
+.artist-select { font: inherit; font-size: .84rem; font-weight: 600; padding: 4px 28px 4px 12px; border-radius: 999px; max-width: 240px; width: auto; }
+.artist-select.on { border-color: var(--accent); color: var(--accent); }
