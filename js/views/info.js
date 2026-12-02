@@ -76,6 +76,13 @@ const HELP = [
       <li>大家共用同一份試算表。兩個人同時改同一首歌時，後儲存的人會看到提示，可以選擇覆蓋對方的修改，或先不儲存、重新整理看最新內容。</li>
       <li>直接在試算表裡手改的內容，網站不會知道有人改過；手改前最好先確認沒有人正在網站上編輯那首歌，改完重新整理網頁。</li>
     </ul>`],
+  ['admin', 'person_add', '新增使用者（網站管理員）', `
+    <p class="hint">這兩個步驟只有網站管理員的帳號能做，其他人打開連結會顯示沒有權限。</p>
+    <ol>
+      <li><b>讓他能用 Google 登入</b>：到 <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">Google Cloud 的「目標對象」頁</a>，確認左上角是這個網站的專案，在「測試使用者」按「Add users」，加入朋友的 Gmail。沒加的人登入會出現「403 access_denied」。</li>
+      <li><b>讓他能讀寫歌庫</b>：打開共用的 Google 試算表，按右上角「共用」，加入同一個 Gmail，權限選「編輯者」。</li>
+      <li>把網站網址、Client ID 和試算表網址傳給他，第一次打開時貼到「設定」頁。</li>
+    </ol>`],
 ];
 
 export function renderHelp(root) {
